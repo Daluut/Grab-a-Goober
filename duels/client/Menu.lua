@@ -22,6 +22,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
@@ -954,6 +955,17 @@ function Menu.Init(remote)
 	end
 	me:GetAttributeChangedSignal("DataLoaded"):Connect(dataCheck)
 	dataCheck()
+	-- one of the first players (Duels.OG): said once, the visit they got it
+	local told = false
+	local function ogCheck()
+		if me:GetAttribute("OGNew") == true and not told then
+			told = true
+			Menu.Toast("YOU ARE PLAYER " .. tostring(me:GetAttribute("OG")) .. " OF THE FIRST " .. DuelConfig.OG.Limit .. ": THE OG TAG IS YOURS FOR GOOD", 6, "Reward")
+		end
+	end
+	me:GetAttributeChangedSignal("OGNew"):Connect(ogCheck)
+	ogCheck()
+	NameTag.Chat()
 	net:FireServer("GetProfile")
 	UIS.InputBegan:Connect(function(io, processed)
 		if LoadGate.Busy or TitleScreen.Press() then -- (still loading) or PRESS ANY KEY

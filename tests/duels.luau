@@ -170,6 +170,7 @@ local function mattr(k)
 	local f = mattrPlayer and mfolder(mattrPlayer)
 	return f and f:GetAttribute(k)
 end
+DuelConfig.OG.Limit = 0 -- (the first-players tag is off here: every tester is a maker in Studio; its own section turns it on)
 -- tests move bodies by hand: the server's speed check (Security.Mover) is relaxed, and tested on its own
 local realMaxSpeed = DuelConfig.Security.MaxSpeed
 DuelConfig.Security.MaxSpeed = 1e9
@@ -1353,6 +1354,83 @@ do -- JOIN GROUP: Roblox's window only after the playtime (between fights) or th
 	table.clear(index.data)
 	SS.PromptFeedbackSubmissionAsync = function() end
 	GP.Last, GP.Done = -math.huge, { Playtime = true, Rate = true, Tutorial = true }
+end
+do -- THE FIRST PLAYERS (Duels.OG): 250 spots, one each, never two for the same player, the tag next to the name
+	local OGs, AdO, PrO, NT, LbO = env.require(sfolder.OG), env.require(sfolder.Admin), env.require(sfolder.Profile), env.require(cfolder.NameTag), env.require(sfolder.Leaderboard)
+	local C0, realAdmin = DuelConfig.OG, AdO.Is
+	check(C0.Opens == 1798761600, "OG: opens on 1 January 2027, 00:00 UTC")
+	local store = E.game:GetService("DataStoreService"):GetDataStore("DuelOG_v1")
+	local function reset(p)
+		p:SetAttribute("OG", nil)
+		p:SetAttribute("OGNew", nil)
+	end
+	OGs.Forget()
+	-- a maker wears it without taking a spot
+	C0.Limit = 3
+	OGs.Join(p1)
+	check(p1:GetAttribute("OG") == 0 and store.data.First == nil and not p1:GetAttribute("OGNew"), "OG: a maker (and Studio) wears the tag, no spot taken, nothing saved")
+	reset(p1)
+	AdO.Is = function() return false end
+	local opens = C0.Opens
+	C0.Opens = os.time() + 1e6
+	OGs.Join(p1)
+	check(p1:GetAttribute("OG") == nil and store.data.First == nil, "OG: before the opening nobody takes a spot")
+	C0.Opens = 0
+	local d1 = PrO.Get(p1)
+	local had, wore = d1.Owned.TitleOG, d1.Equipped.Title
+	d1.Owned.TitleOG, d1.Equipped.Title = nil, nil
+	OGs.Step()
+	E.__STEP(0.1)
+	check(p1:GetAttribute("OG") == 1 and p1:GetAttribute("OGNew") == true and d1.Owned.TitleOG and d1.Equipped.Title == "TitleOG", "OG: whoever was here when it opened gets a spot, the title, and wears it")
+	reset(p1)
+	OGs.Forget()
+	OGs.Join(p1)
+	check(p1:GetAttribute("OG") == 1 and not p1:GetAttribute("OGNew") and store.data.First.N == 1, "OG: the next visit (another server): the same number, no second spot")
+	-- the DataStore does not answer: asked again, one spot
+	store.Fail = 1
+	OGs.Forget()
+	OGs.Join(p2)
+	check(p2:GetAttribute("OG") == nil and store.data.First.N == 1, "OG: no answer, no tag yet")
+	OGs.Step()
+	E.__STEP(0.1)
+	check(p2:GetAttribute("OG") == 2 and store.data.First.N == 2, "OG: asked again by itself, one spot")
+	-- another server gave the last spot meanwhile
+	store.data.First = { N = 3, Ids = { ["1"] = 1, ["2"] = 2, ["900"] = 3 } }
+	OGs.Join(p3)
+	check(p3:GetAttribute("OG") == nil and store.data.First.N == 3 and store.data.First.Ids["3"] == nil, "OG: after the last spot nobody gets in")
+	check(OGs.Has(900) and OGs.Has(1) and not OGs.Has(3) and LbO.OG(900), "OG: the leaderboards know who is on the list")
+	C0.Limit = 250
+	local full = { N = 0, Ids = {} }
+	store.data.First = full
+	OGs.Forget()
+	for i = 1, 260 do
+		local someone = E.__inst("Player")
+		someone.UserId = 5000 + i
+		someone.Parent = p1.Parent
+		OGs.Join(someone)
+		someone.Parent = nil
+	end
+	local n = 0
+	for _ in pairs(store.data.First.Ids) do n += 1 end
+	check(store.data.First.N == 250 and n == 250 and store.data.First.Ids["5250"] == 250 and store.data.First.Ids["5251"] == nil, "OG: exactly 250 players, not one more")
+	-- the tag on the screens
+	local KitO = env.require(cfolder.UIKit)
+	local l = E.__inst("TextLabel")
+	NT.Set(l, "A<B&C", true)
+	check(l.RichText and l.Text:find("[OG]</font> A&lt;B&amp;C", 1, true) ~= nil and KitO.words(l) == "[OG] A<B&C", "name tag: in front of the name, whatever is in the name")
+	NT.Set(l, "A<B", false)
+	check(not l.RichText and l.Text == "A<B", "name tag: without it the name is as it was")
+	Menu.Go("Main")
+	E.__STEP(1)
+	check(KitO.words(ms.CardName or Menu.Screens.Main.CardName):find("^%[OG%] ") ~= nil, "name tag: on your card on the home menu")
+	check(not DuelConfig.ShopById.TitleOG.Price and not DuelConfig.Cosmetics.ForSale(DuelConfig.ShopById.TitleOG), "OG: never sold")
+	reset(p1)
+	reset(p2)
+	d1.Owned.TitleOG, d1.Equipped.Title = had, wore
+	PrO.Changed(p1)
+	AdO.Is, C0.Limit, C0.Opens = realAdmin, 0, opens
+	OGs.Forget()
+	store.data.First = nil
 end
 -- SHOP: coins from the server, buy (with a confirm press) / equip; Robux products with id 0 are not shown
 local Profile = env.require(sfolder.Profile)

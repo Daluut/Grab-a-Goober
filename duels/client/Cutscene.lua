@@ -160,6 +160,7 @@ function BUILD.Text(p, d, z)
 	return e
 end
 function BIND.Text(e, d, ctx)
+	e.F.RichText = d.Rich == true -- (a player's name: NameTag.Words)
 	e.F.Text = tostring(value(d.Text, ctx) or "")
 	e.F.TextColor3 = value(d.Color, ctx) or C.Paper
 end
@@ -169,7 +170,7 @@ function DRAW.Text(e, d, v, ctx)
 	end
 	e.F.TextTransparency = v.A
 	e.Line.Transparency = v.A
-	e.F.MaxVisibleGraphemes = v.T >= 1 and -1 or math.floor(v.T * #e.F.Text + 0.5)
+	e.F.MaxVisibleGraphemes = v.T >= 1 and -1 or math.floor(v.T * #Kit.words(e.F) + 0.5)
 end
 
 function BUILD.Word(p, d, z)

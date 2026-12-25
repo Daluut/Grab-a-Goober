@@ -11,6 +11,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Rank = require(RS.Duels:WaitForChild("RankConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
@@ -71,7 +72,7 @@ local function refresh()
 		row.F.Visible = e ~= nil
 		if e then
 			row.Rank.Text = "#" .. tostring(e.Rank)
-			row.Who.Text = tostring(e.Name)
+			NameTag.Set(row.Who, tostring(e.Name), e.OG == true)
 			row.Value.Text = tostring(e.Value)
 			row.Rate.Text = e.Rate and e.Rate .. "%" or "-"
 			row.Main.Text = e.Fighter or "-"
@@ -91,7 +92,7 @@ local function refresh()
 	for place, p in ipairs(ui.Podium) do
 		local e = rows[place]
 		local id = e and fighterOf(e.Fighter)
-		p.Who.Text = e and twoLines(tostring(e.Name)) or "-"
+		NameTag.Set(p.Who, e and (e.OG and "\n" or "") .. twoLines(tostring(e.Name)) or "-", e ~= nil and e.OG == true)
 		p.Art.Label.Visible = id ~= nil
 		if id and p.Id ~= id then
 			p.Id = id

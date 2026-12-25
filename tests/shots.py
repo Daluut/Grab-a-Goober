@@ -6,7 +6,7 @@ billboards). This draws them with the game's own art into shots/<tag>.png.
 
 Run:  python tests/shots.py [tag-filter]      (needs the luau CLI: LUAU env var or `luau` on PATH)
 """
-import json
+import html, json
 import os
 import re
 import subprocess
@@ -246,7 +246,8 @@ def draw_el(e, assets):
         d = ImageDraw.Draw(layer)
     if "text" in e:
         face = e.get("face")
-        text = re.sub(r"<[^>]+>", "", e["text"])
+        text = html.unescape(re.sub(r"<[^>]+>", "", e["text"])) if "<" in e["text"] or "&" in e["text"] else e["text"]
+        lead = re.match(r'<font color="#(\w{6})">([^<]*)</font>', e["text"])  # (RichText: a first word in its own colour)
         if e.get("wrap"):
             size, lines = fit_wrapped(text, w, h, e.get("maxTs", 100) if e.get("scaled") else int(e.get("ts", 14)), e.get("scaled"), face)
         else:
@@ -284,6 +285,8 @@ def draw_el(e, assets):
                     layer.alpha_composite(under)
                     kw = {}
             d.text((x + pad, y + pad + drop), line, font=f, fill=rgba(e["tc"], a), **kw)
+            if lead and line is lines[0] and line.startswith(lead[2]):
+                d.text((x + pad, y + pad + drop), lead[2], font=f, fill=(*bytes.fromhex(lead[1]), a))
             y += lh
         if pad:
             layer.info["pad"] = pad

@@ -121,6 +121,14 @@ function Kit.text(parent, props)
 	return t
 end
 
+-- the words a label shows, without the marks of RichText (NameTag): what is measured, and what a shadow repeats
+function Kit.words(t)
+	if not t.RichText then
+		return t.Text
+	end
+	return (t.Text:gsub("<[^>]*>", ""):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&"))
+end
+
 -- a box people type in
 function Kit.field(t)
 	t:SetAttribute("Clean", true)
@@ -187,7 +195,7 @@ function Kit.shadow(t)
 	k:SetAttribute("Word", true)
 	local function follow()
 		local u = Theme.Px()
-		s.Text, s.TextSize, s.FontFace, s.TextWrapped = t.Text, t.TextSize, t.FontFace, t.TextWrapped
+		s.Text, s.TextSize, s.FontFace, s.TextWrapped = Kit.words(t), t.TextSize, t.FontFace, t.TextWrapped
 		s.TextXAlignment, s.TextYAlignment, s.AnchorPoint = t.TextXAlignment, t.TextYAlignment, t.AnchorPoint
 		s.Size, s.Position = t.Size, t.Position + UDim2.fromOffset(0, 2 * u)
 		s.Visible, s.TextTransparency, k.Transparency = t.Visible, t.TextTransparency, t.TextTransparency
@@ -891,7 +899,8 @@ local function measure(text, w, h, most, tall)
 end
 Kit.measure = measure
 Theme.WidthOf = function(t) -- how wide a label's words are drawn, in pixels
-	return (t:GetAttribute("Pixel") and (utf8.len(t.Text) or #t.Text) or widthOf(t.Text)) * t.TextSize * (t:GetAttribute("Pixel") and Theme.Em or 1)
+	local words = Kit.words(t)
+	return (t:GetAttribute("Pixel") and (utf8.len(words) or #words) or widthOf(words)) * t.TextSize * (t:GetAttribute("Pixel") and Theme.Em or 1)
 end
 -- the pixel font in a w x h box: the size of its largest step that fits (every letter is one size wide), and the lines
 -- it takes. nil = not even the smallest does
@@ -974,7 +983,7 @@ local function fitText(t, most)
 	local size, lines
 	if face == "auto" or face == "only" then
 		if not Kit.PlainFont then
-			size, lines = pixelFit(t.Text, a.X, a.Y, most, wrap, face == "only")
+			size, lines = pixelFit(Kit.words(t), a.X, a.Y, most, wrap, face == "only")
 		end
 		if size then
 			setFace(t, "pixel")
@@ -985,7 +994,7 @@ local function fitText(t, most)
 	if not size then
 		setFace(t, face == "prose" and "prose" or "clean")
 		local top = face == "auto" and math.max(10 * u, Kit.Compact() and 17 or 0) or (face == "prose" and math.max(DuelConfig.UiType.Prose[2] * u, 14) or 100)
-		size, lines = measure(t.Text, a.X, a.Y, math.min(most, top), wrap and t:GetAttribute("Tall"))
+		size, lines = measure(Kit.words(t), a.X, a.Y, math.min(most, top), wrap and t:GetAttribute("Tall"))
 		if face == "prose" and lines == 1 then
 			size = math.min(size, a.Y / 1.05)
 		end
@@ -1114,14 +1123,14 @@ function Kit.fixed(t, longest)
 		if a.X > 0 and a.Y > 0 then
 			local px
 			if face ~= "clean" and face ~= "prose" and not Kit.PlainFont then
-				px = pixelFit(longest and string.rep("W", longest) or t.Text, a.X, a.Y, 200, false, face == "only")
+				px = pixelFit(longest and string.rep("W", longest) or Kit.words(t), a.X, a.Y, 200, false, face == "only")
 				if px then
 					setFace(t, "pixel")
 				end
 			end
 			if not px then
 				setFace(t, face == "prose" and "prose" or "clean")
-				px = math.max(6, math.floor(math.min(a.Y * 1.25, a.X / (longest and longest * 0.66 or math.max(0.3, widthOf(t.Text))))))
+				px = math.max(6, math.floor(math.min(a.Y * 1.25, a.X / (longest and longest * 0.66 or math.max(0.3, widthOf(Kit.words(t)))))))
 			end
 			px = Kit.wordSize(t, px)
 			if t.TextSize ~= px then

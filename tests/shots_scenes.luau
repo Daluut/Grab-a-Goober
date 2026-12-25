@@ -2078,3 +2078,57 @@ scene("sumi new moves", function() -- her art as if it were uploaded: the hand, 
 	V2.Sheets = was
 	env.require(RS.Duels.SpriteSet).Reset()
 end)
+
+scene("first players", function() -- the [OG] tag wherever a name stands
+	local BS, NT = env.require(cfolder.BoardScreen), env.require(cfolder.NameTag)
+	p1.DisplayName = "PixelKid99"
+	p1:SetAttribute("OG", 12)
+	local function board()
+		go("Boards")
+		local rows = {}
+		for i, n in ipairs({ "PixelKid99", "Longest_Name_Player1", "Mina", "Kai<3", "Saiyanbossman", "Ren" }) do
+			rows[i] = { Rank = i, UserId = i, Value = 40 - i * 3, Name = n, Rate = 70 - i, Fighter = DuelConfig.Roster[i * 2].Name, OG = i ~= 3 and i ~= 5 }
+		end
+		BS.Tab = "Streak"
+		BS.Apply({ Id = "Streak", Name = "STREAK", Rows = rows, Mine = 37, MyRank = 1, Depth = 100 })
+		E.__STEP(0.3)
+	end
+	for _, v in ipairs({ { "", 1920, 1080 }, { "phone_", 844, 390 } }) do
+		E.__VIEWPORT(v[2], v[3])
+		E.__STEP(0.6)
+		go("Main")
+		p1:SetAttribute("OGNew", nil)
+		p1:SetAttribute("OGNew", true)
+		E.__STEP(0.6)
+		shot("84_og_" .. v[1] .. "home")
+		go("Profile")
+		shot("84_og_" .. v[1] .. "profile")
+		board()
+		shot("84_og_" .. v[1] .. "board")
+		go("Main")
+	end
+	E.__VIEWPORT(1920, 1080)
+	send(p1, "PartyCreate")
+	go("Party")
+	shot("84_og_party")
+	send(p1, "PartyLeave")
+	go("Main")
+	E.__STEP(1)
+	send(p1, "VsCpu", 6, "Normal", 3)
+	E.__STEP(1)
+	for _ = 1, 30 do
+		if p1.PlayerGui:FindFirstChild("DuelScenes") and mattr("DuelPhase") == "intro" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	E.__STEP(1)
+	shot("84_og_versus")
+	for _ = 1, 40 do
+		E.__STEP(0.25)
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+	end
+	shot("84_og_fight")
+end)

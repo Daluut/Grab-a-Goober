@@ -94,6 +94,13 @@ Cut on the beat of own 8-bit tunes (`phonk.py`), 1080 x 1920, 60 fps, no end car
 
 To use a trending phonk sound: add it in the TikTok app and turn the video's own sound down; the drop is 4.6 s in.
 
+## The first 250 (folder `PIXELCLASH_OG`)
+| File | Hook | Caption | Hashtags | Pinned comment |
+|---|---|---|---|---|
+| `PIXELCLASH_OG_01` | FIRST 250 PLAYERS GET THIS | only 250 people will ever have this title | #roblox #robloxgames #pixelart #fightinggame | Who is getting OG on January 1? |
+
+Post it before January 1, and turn on "altered or synthetic content" if the app asks: the voice is a computer voice. Again: `make.sh film jobs_8.txt`, `voice.py`, then `og_short.py x.mp4 0/4` to `3/4` and `--sound x.wav`.
+
 ## Not made
 - **SKIN REVEAL**: no skins are shown before the public release, so there is nothing honest to show. When the first batch is in: the select screen with the skin turning up, then that skin's ultimate.
 - **LIN and GRIMHOLD** still have old art, so "every ultimate" is 15 and says so. A new version comes with their art.

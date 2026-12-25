@@ -150,6 +150,11 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 - `python3 tools/duel_balance.py <luau>` plays CPU against CPU and writes `docs/BALANCE.md` (about a minute). `DuelConfig.Trim` is each fighter's damage multiplier from it; ability numbers are in `Abilities.lua`.
 - It shows how the CPU does with each fighter, not how good players do. Real win rates: the MatchSeconds event above.
 
+## The first 250 players (OG)
+- `DuelConfig.OG`: `Limit` 250, `Opens` 1 January 2027 00:00 UTC. Set `Opens` to the moment the game really goes public: joins before it take no spot, whoever is in a server when it opens gets one.
+- DataStore `DuelOG_v1`, key `First`: how many are given and which user id has which number. Never clear it. If Roblox sends an erase request for a user, take their id out of `Ids` (leave `N`).
+- You, the admins and everyone in Studio see the tag without taking a spot. It is tested in the test world, not yet on a live server.
+
 ## Skins are held back until after the public release
 - `Cosmetics.SkinsOut` (`duels/shared/Cosmetics.lua`) lists the skins that are out. It is EMPTY: no SKINS strip on CHARACTERS (PC and phone), no SKINS tab, nothing in the LOCKER, the server neither sells nor wears one. Anything a player already owns stays in their save.
 - To release a batch: make the art again from the fighters' CURRENT drawings (`tools/skin_sheets.py`; the 17 uploaded palette sheets come from the FIRST drawings), upload, put the new ids in each skin's `Sheets`, add the skin Ids to `SkinsOut`.

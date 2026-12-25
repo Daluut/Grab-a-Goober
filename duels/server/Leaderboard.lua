@@ -184,6 +184,7 @@ local function nameRows(rows)
 	end
 	for _, r in ipairs(rows) do
 		r.Name = names[r.UserId] or "PLAYER"
+		r.OG = Leaderboard.OG ~= nil and Leaderboard.OG(r.UserId) or nil
 	end
 	return rows
 end

@@ -856,6 +856,11 @@ DuelConfig.Progression = {
 	-- login gifts: one step per day you play; the cycle never resets after a missed day
 	Login = { 20, 25, 30, 40, 50, 60, 150 },
 }
+-- THE FIRST PLAYERS (Duels.OG): the first Limit players who join from Opens on keep an [OG] tag next to their name and the
+-- title "OG", for good. Never sold. Opens is the release, 1 January 2027 00:00 UTC, so test visits before it take no spot:
+-- set it to the moment the game goes public (os.time { year, month, day, hour } in UTC). Limit 0 = off.
+DuelConfig.OG = { Limit = 250, Opens = os.time({ year = 2027, month = 1, day = 1, hour = 0 }) }
+table.insert(DuelConfig.Shop.Items, { Id = "TitleOG", Kind = "Title", Name = "OG", Source = "One of the first " .. DuelConfig.OG.Limit .. " players" })
 -- titles from progression (not for coins)
 table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel10", Kind = "Title", Name = "SHRINE REGULAR", Source = "Account level 10" })
 table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel25", Kind = "Title", Name = "LANTERN VETERAN", Source = "Account level 25" })

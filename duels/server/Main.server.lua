@@ -57,6 +57,7 @@ local Rewards = require(script.Parent:WaitForChild("Rewards"))
 local Fair = require(script.Parent:WaitForChild("Fair"))
 local Reports = require(script.Parent:WaitForChild("Reports"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local OG = require(script.Parent:WaitForChild("OG"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -89,6 +90,7 @@ Reports.Init(Net)
 Feedback.Init(Net)
 Leaderboard.Init(Net)
 Leaderboard.Flagged = Reports.Flagged
+Leaderboard.OG = OG.Has
 Ranks.Init(Net, Leaderboard)
 Profile.RankOf = Ranks.Public
 -- LEADERBOARDS: your saved online numbers go up to the boards; a board is sent when asked for
@@ -122,6 +124,7 @@ local function join(player)
 		Purchases.CheckPasses(player)
 		Purchases.CheckClub(player)
 		Reports.Join(player)
+		OG.Join(player)
 	end
 end
 
@@ -1049,6 +1052,7 @@ RunService.Heartbeat:Connect(function(dt)
 	Report.Run("tutorial step", Lessons.Step, dt)
 	Report.Run("fair play", Fair.Step, dt, MatchManager.Of)
 	Report.Run("leaderboard step", Leaderboard.Step)
+	Report.Run("og step", OG.Step)
 	Report.Run("tracking step", trackStep)
 	Report.Run("ranks step", Ranks.Step, Players:GetPlayers())
 end)

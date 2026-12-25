@@ -28,6 +28,7 @@ local Moves = require(RS.Duels:WaitForChild("Moves"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local FxConfig = require(RS.Duels:WaitForChild("FxConfig"))
 local Entrance = require(script.Parent:WaitForChild("Entrance"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
@@ -624,14 +625,18 @@ function FighterView:Tag()
 	end
 	-- 2V2: the side's colour (slots 3 and 4 fight with 1 and 2); a CPU always says CPU
 	-- (in 2V2 the words say the side too, so colour is never the only cue)
-	local cpu = m:GetAttribute("Partner")
+	local cpu, words = m:GetAttribute("Partner"), nil
 	if MatchLink.Get("Size", 2) > 2 then
 		local me = game:GetService("Players").LocalPlayer
 		local ally = DuelConfig.TeamOf(slot) == (me:GetAttribute("Side") or 0)
-		tag.Text = self.Own and "YOU" or ((cpu and "CPU" or "") .. (ally and (cpu and " ALLY" or "ALLY") or (cpu and "" or "P" .. slot)))
+		words = self.Own and "YOU" or ((cpu and "CPU" or "") .. (ally and (cpu and " ALLY" or "ALLY") or (cpu and "" or "P" .. slot)))
 	else
-		tag.Text = (cpu and "CPU") or ("P" .. slot)
+		words = (cpu and "CPU") or ("P" .. slot)
 	end
+	-- (one of the first players: OG here too, short: two fighters may stand close)
+	local og = not cpu and NameTag.Is(game:GetService("Players"):GetPlayerFromCharacter(m))
+	tag.Size = UDim2.fromScale(og and 0.5 or 0.4, 0.07)
+	NameTag.Set(tag, words, og, "OG")
 	tag.TextColor3 = Kit.playerColor(DuelConfig.TeamOf(slot))
 end
 

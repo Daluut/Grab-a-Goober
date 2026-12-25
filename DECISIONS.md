@@ -106,3 +106,10 @@ Newest screens at the bottom. Each one can be undone; the last words of an entry
 - THE HAND lands about half a second after she points, where the foe stood: step away and it misses.
 - The grown doll is only drawn: the server knows one fighter, and the blows are SUMI's. She can not be hit and does not block the way.
 - HEART BLAST is short and fat, from the chest, so it is nothing like VOLT's beam.
+
+## The OG title
+- A spot is taken by joining, not by finishing a match: "the first 250 players" should mean what it says. One per account, never sold, never given again.
+- It opens at the release, so test visits before January 1 do not use spots up. The makers wear the tag without taking one.
+- The list is one record changed in one step, so two servers can never give the same spot; if saving fails the player is asked for again until it answers.
+- Under a fighter it says OG without brackets: two fighters stand close there. On a phone's home card the name is in the narrow letters, so it fits.
+- The Short is spoken because the owner asked for it: a computer voice with a free licence, nobody's real voice. YOUR NAME on the screens is a stand-in, the screens are the game's.

@@ -1703,7 +1703,7 @@ local env = {
 	OverlapParams = OverlapParams, RaycastParams = RaycastParams, Font = Font, BrickColor = { new = function() return {} end, Random = function() return {} end },
 	__MADE = MADE,
 	Enum = Enum, Random = Random, Instance = Instance, game = game, workspace = Workspace, task = task, wait = wait, delay = delay, spawn = spawn,
-	tick = function() return now end, time = function() return now end, os = setmetatable({ clock = function() return now end, time = function() return 1700000000 + math.floor(now) end }, { __index = os }),
+	tick = function() return now end, time = function() return now end, os = setmetatable({ clock = function() return now end, time = function(t) return t and os.time(t) or 1700000000 + math.floor(now) end }, { __index = os }),
 	warn = function(...) log("WARN", ...) end, print = function(...) log("PRINT", ...) end,
 	typeof = function(v)
 		local mt = type(v) == "table" and getmetatable(v)
@@ -3988,6 +3988,11 @@ DuelConfig.Progression = {
 	-- login gifts: one step per day you play; the cycle never resets after a missed day
 	Login = { 20, 25, 30, 40, 50, 60, 150 },
 }
+-- THE FIRST PLAYERS (Duels.OG): the first Limit players who join from Opens on keep an [OG] tag next to their name and the
+-- title "OG", for good. Never sold. Opens is the release, 1 January 2027 00:00 UTC, so test visits before it take no spot:
+-- set it to the moment the game goes public (os.time { year, month, day, hour } in UTC). Limit 0 = off.
+DuelConfig.OG = { Limit = 250, Opens = os.time({ year = 2027, month = 1, day = 1, hour = 0 }) }
+table.insert(DuelConfig.Shop.Items, { Id = "TitleOG", Kind = "Title", Name = "OG", Source = "One of the first " .. DuelConfig.OG.Limit .. " players" })
 -- titles from progression (not for coins)
 table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel10", Kind = "Title", Name = "SHRINE REGULAR", Source = "Account level 10" })
 table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel25", Kind = "Title", Name = "LANTERN VETERAN", Source = "Account level 25" })
@@ -13498,6 +13503,7 @@ local function nameRows(rows)
 	end
 	for _, r in ipairs(rows) do
 		r.Name = names[r.UserId] or "PLAYER"
+		r.OG = Leaderboard.OG ~= nil and Leaderboard.OG(r.UserId) or nil
 	end
 	return rows
 end
@@ -13905,6 +13911,7 @@ local Rewards = require(script.Parent:WaitForChild("Rewards"))
 local Fair = require(script.Parent:WaitForChild("Fair"))
 local Reports = require(script.Parent:WaitForChild("Reports"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local OG = require(script.Parent:WaitForChild("OG"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -13937,6 +13944,7 @@ Reports.Init(Net)
 Feedback.Init(Net)
 Leaderboard.Init(Net)
 Leaderboard.Flagged = Reports.Flagged
+Leaderboard.OG = OG.Has
 Ranks.Init(Net, Leaderboard)
 Profile.RankOf = Ranks.Public
 -- LEADERBOARDS: your saved online numbers go up to the boards; a board is sent when asked for
@@ -13970,6 +13978,7 @@ local function join(player)
 		Purchases.CheckPasses(player)
 		Purchases.CheckClub(player)
 		Reports.Join(player)
+		OG.Join(player)
 	end
 end
 
@@ -14897,6 +14906,7 @@ RunService.Heartbeat:Connect(function(dt)
 	Report.Run("tutorial step", Lessons.Step, dt)
 	Report.Run("fair play", Fair.Step, dt, MatchManager.Of)
 	Report.Run("leaderboard step", Leaderboard.Step)
+	Report.Run("og step", OG.Step)
 	Report.Run("tracking step", trackStep)
 	Report.Run("ranks step", Ranks.Step, Players:GetPlayers())
 end)
@@ -16607,6 +16617,169 @@ function Matchmaker.Init(remote, h)
 end
 
 return Matchmaker
+]==],
+["OG"] = [==[--[[
+	OG  (ServerScriptService.Duels.OG)   the first players of the game keep an [OG] tag next to their name, for good
+	Numbers: DuelConfig.OG (Limit = how many, Opens = from when joining counts). Limit 0 = off.
+	THE LIST is one DataStore record, "DuelOG_v1" key "First" = { N = spots given, Ids = { [userId] = their number } }.
+	It is only changed inside UpdateAsync, which looks for the player's own id first: two servers can never give the same
+	spot, a retry never takes a second one, and nobody gets in after the last. Once it is full it never changes again.
+	If the DataStore does not answer they are asked for again every OG.Every seconds while they are here (and next visit).
+	The makers (Duels.Admin) and everyone in Studio wear the tag WITHOUT taking a spot, and nothing is saved for them.
+
+	OG.Join(player)     once their profile is loaded -> attribute OG = their number (0 = a maker). First time: attribute
+	                    OGNew (the client says so once) and the title "OG" (TitleOG), worn if they wear none
+	OG.Has(userId)      is this player on the list, as far as this server knows (the leaderboards ask)
+	OG.Step()           every frame: whoever is still waiting for an answer, or for the opening
+]]
+local DataStoreService = game:GetService("DataStoreService")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Admin = require(script.Parent:WaitForChild("Admin"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
+
+local OG = { Every = 30, Refresh = 300, Title = "TitleOG" }
+local store
+local list = { N = 0, Ids = {} } -- the last list seen
+local seen = -math.huge -- when it was seen (os.clock)
+local waiting = {} -- [player] = true: no answer yet
+local busy, nextTry = false, 0
+
+local function clean(t)
+	t = type(t) == "table" and t or {}
+	return { N = tonumber(t.N) or 0, Ids = type(t.Ids) == "table" and t.Ids or {} }
+end
+
+local function full()
+	return list.N >= DuelConfig.OG.Limit
+end
+
+local function open()
+	return os.time() >= DuelConfig.OG.Opens
+end
+
+local function ask(fn)
+	local ok, err = pcall(function()
+		store = store or DataStoreService:GetDataStore("DuelOG_v1")
+		fn(store)
+	end)
+	if not ok then
+		warn("[Duels] OG list: " .. tostring(err))
+	end
+	return ok
+end
+
+-- their number, or nil = too late. ok = false: no answer, ask again
+local function claim(userId)
+	local key = tostring(userId)
+	if list.Ids[key] or full() then
+		return true, list.Ids[key], false
+	end
+	local new, before = false, list
+	local ok = ask(function(s)
+		s:UpdateAsync("First", function(old)
+			new = false -- (Roblox may run this more than once)
+			local t = clean(old)
+			t.Ids = table.clone(t.Ids)
+			list = t
+			if t.Ids[key] or t.N >= DuelConfig.OG.Limit then
+				return nil -- nothing to write
+			end
+			t.N += 1
+			t.Ids[key] = t.N
+			new = true
+			return t
+		end)
+	end)
+	if not ok then
+		list = before -- (a spot that was not saved is not a spot)
+		return false
+	end
+	seen = os.clock()
+	return true, list.Ids[key], new
+end
+
+local function wear(player, number, new)
+	player:SetAttribute("OG", number)
+	if Profile.Own(player, OG.Title) and not Profile.Get(player).Equipped.Title then
+		Profile.Equip(player, OG.Title)
+	end
+	if new then
+		player:SetAttribute("OGNew", true)
+	end
+end
+
+local function try(player)
+	if not open() then
+		return
+	end
+	local ok, number, new = claim(player.UserId)
+	if not ok then
+		local d = Profile.Get(player) -- the list does not answer, but their own profile remembers
+		if d and d.Owned[OG.Title] then
+			player:SetAttribute("OG", player:GetAttribute("OG") or 0)
+		end
+		return
+	end
+	waiting[player] = nil
+	if number and player.Parent then
+		wear(player, number, new)
+	end
+end
+
+function OG.Join(player)
+	if DuelConfig.OG.Limit <= 0 then
+		return
+	end
+	if Admin.Is(player) then
+		player:SetAttribute("OG", 0)
+		return
+	end
+	waiting[player] = true
+	try(player)
+end
+
+function OG.Has(userId)
+	return DuelConfig.OG.Limit > 0 and list.Ids[tostring(userId)] ~= nil
+end
+
+function OG.Count()
+	return list.N
+end
+
+function OG.Step()
+	if busy or os.clock() < nextTry then
+		return
+	end
+	nextTry = os.clock() + OG.Every
+	busy = true
+	task.spawn(function()
+		pcall(function()
+			for player in pairs(table.clone(waiting)) do
+				if player.Parent then
+					try(player)
+				else
+					waiting[player] = nil
+				end
+			end
+			-- the leaderboards show the tag of players who are not here: keep the list fresh until it is full
+			if DuelConfig.OG.Limit > 0 and open() and not full() and os.clock() - seen > OG.Refresh then
+				seen = os.clock()
+				ask(function(s)
+					list = clean((s:GetAsync("First")))
+				end)
+			end
+		end)
+		busy = false
+	end)
+end
+
+function OG.Forget() -- (tests)
+	list, seen, nextTry, busy = { N = 0, Ids = {} }, -math.huge, 0, false
+	table.clear(waiting)
+end
+
+return OG
 ]==],
 ["Party"] = [==[--[[
 	PARTY  (ServerScriptService.Duels.Party)   play with friends: 1V1 or 2V2
@@ -23127,6 +23300,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Rank = require(RS.Duels:WaitForChild("RankConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
@@ -23187,7 +23361,7 @@ local function refresh()
 		row.F.Visible = e ~= nil
 		if e then
 			row.Rank.Text = "#" .. tostring(e.Rank)
-			row.Who.Text = tostring(e.Name)
+			NameTag.Set(row.Who, tostring(e.Name), e.OG == true)
 			row.Value.Text = tostring(e.Value)
 			row.Rate.Text = e.Rate and e.Rate .. "%" or "-"
 			row.Main.Text = e.Fighter or "-"
@@ -23207,7 +23381,7 @@ local function refresh()
 	for place, p in ipairs(ui.Podium) do
 		local e = rows[place]
 		local id = e and fighterOf(e.Fighter)
-		p.Who.Text = e and twoLines(tostring(e.Name)) or "-"
+		NameTag.Set(p.Who, e and (e.OG and "\n" or "") .. twoLines(tostring(e.Name)) or "-", e ~= nil and e.OG == true)
 		p.Art.Label.Visible = id ~= nil
 		if id and p.Id ~= id then
 			p.Id = id
@@ -26356,6 +26530,7 @@ function BUILD.Text(p, d, z)
 	return e
 end
 function BIND.Text(e, d, ctx)
+	e.F.RichText = d.Rich == true -- (a player's name: NameTag.Words)
 	e.F.Text = tostring(value(d.Text, ctx) or "")
 	e.F.TextColor3 = value(d.Color, ctx) or C.Paper
 end
@@ -26365,7 +26540,7 @@ function DRAW.Text(e, d, v, ctx)
 	end
 	e.F.TextTransparency = v.A
 	e.Line.Transparency = v.A
-	e.F.MaxVisibleGraphemes = v.T >= 1 and -1 or math.floor(v.T * #e.F.Text + 0.5)
+	e.F.MaxVisibleGraphemes = v.T >= 1 and -1 or math.floor(v.T * #Kit.words(e.F) + 0.5)
 end
 
 function BUILD.Word(p, d, z)
@@ -28351,6 +28526,7 @@ local Moves = require(RS.Duels:WaitForChild("Moves"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local FxConfig = require(RS.Duels:WaitForChild("FxConfig"))
 local Entrance = require(script.Parent:WaitForChild("Entrance"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
@@ -28947,14 +29123,18 @@ function FighterView:Tag()
 	end
 	-- 2V2: the side's colour (slots 3 and 4 fight with 1 and 2); a CPU always says CPU
 	-- (in 2V2 the words say the side too, so colour is never the only cue)
-	local cpu = m:GetAttribute("Partner")
+	local cpu, words = m:GetAttribute("Partner"), nil
 	if MatchLink.Get("Size", 2) > 2 then
 		local me = game:GetService("Players").LocalPlayer
 		local ally = DuelConfig.TeamOf(slot) == (me:GetAttribute("Side") or 0)
-		tag.Text = self.Own and "YOU" or ((cpu and "CPU" or "") .. (ally and (cpu and " ALLY" or "ALLY") or (cpu and "" or "P" .. slot)))
+		words = self.Own and "YOU" or ((cpu and "CPU" or "") .. (ally and (cpu and " ALLY" or "ALLY") or (cpu and "" or "P" .. slot)))
 	else
-		tag.Text = (cpu and "CPU") or ("P" .. slot)
+		words = (cpu and "CPU") or ("P" .. slot)
 	end
+	-- (one of the first players: OG here too, short: two fighters may stand close)
+	local og = not cpu and NameTag.Is(game:GetService("Players"):GetPlayerFromCharacter(m))
+	tag.Size = UDim2.fromScale(og and 0.5 or 0.4, 0.07)
+	NameTag.Set(tag, words, og, "OG")
 	tag.TextColor3 = Kit.playerColor(DuelConfig.TeamOf(slot))
 end
 
@@ -31886,6 +32066,7 @@ local Shared = RS:WaitForChild("Duels")
 local DuelConfig = require(Shared:WaitForChild("DuelConfig"))
 local Progression = require(Shared:WaitForChild("Progression"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
@@ -32086,7 +32267,14 @@ function MainMenu.Build(router, stage)
 	local function line(name, color, x, y, w, words)
 		return Kit.place(Kit.text(card, { Name = name, Text = words or "...", TextColor3 = color, TextXAlignment = LEFT, ZIndex = 6 }), x, y, w, 10)
 	end
-	self.CardName = line("Player", C.Paper, 54, 5, 90, string.upper(lp and lp.DisplayName or "PLAYER"))
+	self.CardName = line("Player", C.Paper, 54, 5, 90, "...")
+	local function name()
+		NameTag.Set(self.CardName, string.upper(lp and lp.DisplayName or "PLAYER"), NameTag.Is(lp))
+	end
+	if lp then
+		lp:GetAttributeChangedSignal("OG"):Connect(name)
+	end
+	name()
 	self.CardLevel = line("Level", C.Gold, 54, 17, 62, "LV 1")
 	local track = Kit.panel(card, { Name = "XpBar", Kind = "Inset", ZIndex = 6 })
 	Kit.place(track, 55, 29, 60, 4)
@@ -32946,6 +33134,7 @@ local Players = game:GetService("Players")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
@@ -33163,7 +33352,7 @@ local function side(slot)
 	local out = {
 		Id = n, Name = r.Name, Title = title and title.Name or r.Title:upper(), Accent = r.Accent, Skin = skinOf(m),
 		Dark = banner and banner.Color or r.Accent:Lerp(C.Ink, 0.62), Motif = r.Kit.UltFx, C1 = r.Kit.UltColor, C2 = r.Kit.UltColor2,
-		Who = owner and owner.DisplayName or (m:GetAttribute("Partner") and "CPU" or "PLAYER " .. slot),
+		Who = owner and NameTag.Words(owner.DisplayName, NameTag.Is(owner)) or (m:GetAttribute("Partner") and "CPU" or "PLAYER " .. slot),
 	}
 	if wsa("Ranked", false) == true and owner then
 		local ladder = (wsa("Size", 2) or 2) > 2 and "Two" or "One"
@@ -33501,6 +33690,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
@@ -34433,6 +34623,17 @@ function Menu.Init(remote)
 	end
 	me:GetAttributeChangedSignal("DataLoaded"):Connect(dataCheck)
 	dataCheck()
+	-- one of the first players (Duels.OG): said once, the visit they got it
+	local told = false
+	local function ogCheck()
+		if me:GetAttribute("OGNew") == true and not told then
+			told = true
+			Menu.Toast("YOU ARE PLAYER " .. tostring(me:GetAttribute("OG")) .. " OF THE FIRST " .. DuelConfig.OG.Limit .. ": THE OG TAG IS YOURS FOR GOOD", 6, "Reward")
+		end
+	end
+	me:GetAttributeChangedSignal("OGNew"):Connect(ogCheck)
+	ogCheck()
+	NameTag.Chat()
 	net:FireServer("GetProfile")
 	UIS.InputBegan:Connect(function(io, processed)
 		if LoadGate.Busy or TitleScreen.Press() then -- (still loading) or PRESS ANY KEY
@@ -35784,6 +35985,9 @@ local function build(P, screen, router)
 			if face.Fighter ~= (router.Chosen or 1) then
 				FighterArt.Set(face, router.Chosen or 1)
 			end
+			who.RichText = screen.CardName.RichText -- (the [OG] tag: narrower letters, so a long name keeps its room)
+			Kit.setFace(who, who.RichText and "clean" or "pixel")
+			P:Resize(who, who.RichText and 15 or 14)
 			who.Text, level.Text = screen.CardName.Text, screen.CardLevel.Text
 			coins.Text, wins.Text = screen.CardCoins.Text, (screen.CardWins.Text:gsub("%s*WINS?", "W"))
 			xp.Size = screen.CardXp.Size
@@ -36479,6 +36683,53 @@ end
 
 return MoveList
 ]==],
+["NameTag"] = [==[--[[
+	NAME TAG  (StarterPlayerScripts.Duels.NameTag)   the gold [OG] in front of a player's name (who gets it: server Duels.OG)
+	NameTag.Is(player | userId)        do they have it (their OG attribute)
+	NameTag.Set(label, name, og, short)   writes the name, with the tag when og (short: other words for the tag)
+	NameTag.Words(name, og)            the same as RichText words (a label with RichText = true)
+	NameTag.Chat()                     the tag in front of their name in the chat too
+]]
+local Players = game:GetService("Players")
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+
+local NameTag = { Tag = "[OG]" }
+local g = Kit.C.Gold
+local OPEN = string.format('<font color="#%02X%02X%02X">', math.floor(g.R * 255 + 0.5), math.floor(g.G * 255 + 0.5), math.floor(g.B * 255 + 0.5))
+
+function NameTag.Is(who)
+	if type(who) == "number" then
+		who = Players:GetPlayerByUserId(who)
+	end
+	return who ~= nil and who:GetAttribute("OG") ~= nil
+end
+
+function NameTag.Words(name, og, short)
+	name = tostring(name):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+	return og and OPEN .. (short or NameTag.Tag) .. "</font> " .. name or name
+end
+
+function NameTag.Set(label, name, og, short)
+	label.RichText = og == true
+	label.Text = og and NameTag.Words(name, true, short) or tostring(name)
+end
+
+function NameTag.Chat()
+	pcall(function()
+		game:GetService("TextChatService").OnIncomingMessage = function(message)
+			local from = message.TextSource
+			if not (from and NameTag.Is(from.UserId)) then
+				return nil
+			end
+			local look = Instance.new("TextChatMessageProperties")
+			look.PrefixText = OPEN .. NameTag.Tag .. "</font> " .. (message.PrefixText or "")
+			return look
+		end
+	end)
+end
+
+return NameTag
+]==],
 ["Partner"] = [==[--[[
 	PARTNER  (StarterPlayerScripts.Duels.Partner)   the bodies in a fight that are nobody's: drawn from the fighter's own
 	sheets, never hit, never in the way. The server knows nothing of them; its blows land by its own rules.
@@ -36619,6 +36870,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
@@ -36747,21 +36999,21 @@ local function refresh()
 			if m then
 				local f = DuelConfig.Roster[m.Fighter or 1]
 				FighterArt.Set(seat.Face, m.Fighter or 1)
-				seat.Who.Text = string.upper(tostring(m.Name))
+				NameTag.Set(seat.Who, string.upper(tostring(m.Name)), NameTag.Is(m.UserId))
 				seat.Who.TextColor3 = (me() and m.UserId == me().UserId) and C.Gold or C.Paper
 				seat.Fighter.Text = f and f.Name or ""
 			elseif online then
-				seat.Who.Text = team == 1 and "OPEN" or "RIVAL " .. i
+				NameTag.Set(seat.Who, team == 1 and "OPEN" or "RIVAL " .. i)
 				seat.Who.TextColor3 = C.Dim
 				seat.Fighter.Text = team == 1 and "FRIEND OR ONLINE" or "FOUND ONLINE"
 				seat.FaceBox.Visible = false
 			elseif snap.Mode == "2v2" then
-				seat.Who.Text = "CPU"
+				NameTag.Set(seat.Who, "CPU")
 				seat.Who.TextColor3 = C.Dim
 				seat.Fighter.Text = "FILLS THE EMPTY SEAT"
 				seat.FaceBox.Visible = false
 			else
-				seat.Who.Text = "OPEN"
+				NameTag.Set(seat.Who, "OPEN")
 				seat.Who.TextColor3 = C.Dim
 				seat.Fighter.Text = "WAITING FOR A FRIEND"
 			end
@@ -36808,7 +37060,7 @@ function PartyScreen.RefreshList()
 		row.Frame.Visible = p ~= nil
 		row.UserId = p and p.UserId
 		if p then
-			row.Who.Text = string.upper(p.DisplayName)
+			NameTag.Set(row.Who, string.upper(p.DisplayName), NameTag.Is(p))
 		end
 	end
 	ui.NoOne.Visible = #list == 0
@@ -40102,6 +40354,7 @@ local Progression = require(RS.Duels:WaitForChild("Progression"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local Endings = require(RS.Duels:WaitForChild("Endings"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
@@ -40152,7 +40405,7 @@ local function refresh()
 	local title = DuelConfig.ShopById[eq.Title or ""]
 	ui.Plate.BackgroundColor3 = banner and banner.Color or C.Plum
 	CosmeticFx.Banner(ui.Plate, banner)
-	ui.PlateName.Text = myName()
+	NameTag.Set(ui.PlateName, myName(), NameTag.Is(game:GetService("Players").LocalPlayer))
 	ui.PlateTitle.Text = title and title.Name or "NO TITLE YET"
 	ui.PlateTitle.TextColor3 = title and C.Gold or C.Paper
 	ui.PlateTitle.TextTransparency = title and 0 or 0.35
@@ -41879,7 +42132,7 @@ local function entrant(slot, o)
 		{ Kind = "Text", Id = "Title" .. slot, Z = 9, If = function(ctx)
 			return ctx.P[slot] ~= nil and not small
 		end, In = at + 0.45, AX = ax, Align = align, Color = C.Gold, Stroke = 2, Text = p("Title"), Keys = { { at + 0.45, X = cx - dir * 7, Y = cy + 3, W = cw - 74, H = 7, T = 0 }, { at + 0.85, T = 1, E = "Linear" } } },
-		{ Kind = "Text", Id = "Who" .. slot, Z = 9, If = here, In = at + 0.5, AX = ax, Align = align, Color = C.Paper, Stroke = 2, Text = p("Who"), Keys = { { 0, X = cx - dir * 7, Y = cy + (small and 9 or 17), W = cw - (small and 42 or 74), H = 8 } } },
+		{ Kind = "Text", Id = "Who" .. slot, Z = 9, If = here, In = at + 0.5, AX = ax, Align = align, Color = C.Paper, Stroke = 2, Rich = true, Text = p("Who"), Keys = { { 0, X = cx - dir * 7, Y = cy + (small and 9 or 17), W = cw - (small and 42 or 74), H = 8 } } },
 		{ Kind = "Emblem", Id = "Emblem" .. slot, Z = 9, In = at + 0.6, If = function(ctx)
 			return ctx.P[slot] ~= nil and (ctx.P[slot].Tier or 0) > 0
 		end, Tier = p("Tier"), Keys = { { at + 0.6, X = small and cx - dir * (cw - 20) or cx - dir * 16, Y = small and cy or 26, W = 34, H = small and 28 or 36, S = 2 }, { at + 0.72, S = 1, E = "In" } } },
@@ -42148,7 +42401,7 @@ Scenes.Ultimate = { Name = "Ultimate", Length = 8, Tracks = {
 	{ Kind = "Face", Id = "BigBust", Pic = "Bust", Z = 5, In = 0.62, Out = cut, AY = 1, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.62, X = at(420), Y = 272, W = 244, H = 244 }, { 0.76, X = at(126), E = "Out" }, { cut, X = at(122), E = "Linear" } } },
 	{ Kind = "Box", Id = "NameBand", Z = 7, In = name0 + 0.12, Out = cut, Color = k("C1"), Keys = { { name0 + 0.12, X = 240, Y = 196, W = 0, H = 50, R = -4 }, { name0 + 0.24, W = 520 } } },
 	{ Kind = "Box", Z = 8, In = name0 + 0.16, Out = cut, Color = C.Ink, Keys = { { name0 + 0.16, X = 240, Y = 196, W = 0, H = 40, R = -4 }, { name0 + 0.28, W = 520 } } },
-	{ Kind = "Text", Id = "Who", Z = 10, In = name0 + 0.26, Out = cut, Color = C.Paper, Stroke = 3, Text = k("Who"), Keys = { { 0, X = 240, Y = 160, W = 200, H = 13, R = -4 } } },
+	{ Kind = "Text", Id = "Who", Z = 10, In = name0 + 0.26, Out = cut, Color = C.Paper, Stroke = 3, Rich = true, Text = k("Who"), Keys = { { 0, X = 240, Y = 160, W = 200, H = 13, R = -4 } } },
 	{ Kind = "Text", Id = "UltName", Z = 11, In = name0 + 0.22, Out = cut, Color = k("C2"), Stroke = 5, Text = k("Name"), Keys = { { name0 + 0.22, X = 240, Y = 195, W = 400, H = 30, S = 2.2, R = -4 }, { name0 + 0.34, S = 1, E = "In" } } },
 	{ Kind = "Shake", At = name0 + 0.34, Amount = 0.5, Len = 0.25 },
 	{ Kind = "Flash", At = name0 + 0.34, Len = 0.1, Alpha = 0.55, Z = 12 },
@@ -43447,6 +43700,7 @@ local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
@@ -43760,7 +44014,7 @@ local function plate(well, banner, title, z)
 	Kit.make("UIStroke", { Color = C.Plum, Thickness = 1 }, p)
 	CosmeticFx.Banner(p, banner)
 	Kit.make("Frame", { Name = "Accent", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.3, Size = UDim2.fromScale(0.03, 1), ZIndex = z }, p)
-	Kit.text(p, { Name = "PlateName", Text = myName(), ZIndex = z + 1, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.14), Size = UDim2.fromScale(0.86, 0.36), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	Kit.text(p, { Name = "PlateName", RichText = true, Text = NameTag.Words(myName(), NameTag.Is(Players.LocalPlayer)), ZIndex = z + 1, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.14), Size = UDim2.fromScale(0.86, 0.36), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	Kit.text(p, { Name = "TitleText", Text = title and title.Name or "FIGHTER", TextColor3 = title and C.Gold or C.Paper, TextTransparency = title and 0 or 0.4, ZIndex = z + 1, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.58), Size = UDim2.fromScale(0.86, 0.26), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	return p
 end
@@ -47121,6 +47375,14 @@ function Kit.text(parent, props)
 	return t
 end
 
+-- the words a label shows, without the marks of RichText (NameTag): what is measured, and what a shadow repeats
+function Kit.words(t)
+	if not t.RichText then
+		return t.Text
+	end
+	return (t.Text:gsub("<[^>]*>", ""):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&"))
+end
+
 -- a box people type in
 function Kit.field(t)
 	t:SetAttribute("Clean", true)
@@ -47187,7 +47449,7 @@ function Kit.shadow(t)
 	k:SetAttribute("Word", true)
 	local function follow()
 		local u = Theme.Px()
-		s.Text, s.TextSize, s.FontFace, s.TextWrapped = t.Text, t.TextSize, t.FontFace, t.TextWrapped
+		s.Text, s.TextSize, s.FontFace, s.TextWrapped = Kit.words(t), t.TextSize, t.FontFace, t.TextWrapped
 		s.TextXAlignment, s.TextYAlignment, s.AnchorPoint = t.TextXAlignment, t.TextYAlignment, t.AnchorPoint
 		s.Size, s.Position = t.Size, t.Position + UDim2.fromOffset(0, 2 * u)
 		s.Visible, s.TextTransparency, k.Transparency = t.Visible, t.TextTransparency, t.TextTransparency
@@ -47891,7 +48153,8 @@ local function measure(text, w, h, most, tall)
 end
 Kit.measure = measure
 Theme.WidthOf = function(t) -- how wide a label's words are drawn, in pixels
-	return (t:GetAttribute("Pixel") and (utf8.len(t.Text) or #t.Text) or widthOf(t.Text)) * t.TextSize * (t:GetAttribute("Pixel") and Theme.Em or 1)
+	local words = Kit.words(t)
+	return (t:GetAttribute("Pixel") and (utf8.len(words) or #words) or widthOf(words)) * t.TextSize * (t:GetAttribute("Pixel") and Theme.Em or 1)
 end
 -- the pixel font in a w x h box: the size of its largest step that fits (every letter is one size wide), and the lines
 -- it takes. nil = not even the smallest does
@@ -47974,7 +48237,7 @@ local function fitText(t, most)
 	local size, lines
 	if face == "auto" or face == "only" then
 		if not Kit.PlainFont then
-			size, lines = pixelFit(t.Text, a.X, a.Y, most, wrap, face == "only")
+			size, lines = pixelFit(Kit.words(t), a.X, a.Y, most, wrap, face == "only")
 		end
 		if size then
 			setFace(t, "pixel")
@@ -47985,7 +48248,7 @@ local function fitText(t, most)
 	if not size then
 		setFace(t, face == "prose" and "prose" or "clean")
 		local top = face == "auto" and math.max(10 * u, Kit.Compact() and 17 or 0) or (face == "prose" and math.max(DuelConfig.UiType.Prose[2] * u, 14) or 100)
-		size, lines = measure(t.Text, a.X, a.Y, math.min(most, top), wrap and t:GetAttribute("Tall"))
+		size, lines = measure(Kit.words(t), a.X, a.Y, math.min(most, top), wrap and t:GetAttribute("Tall"))
 		if face == "prose" and lines == 1 then
 			size = math.min(size, a.Y / 1.05)
 		end
@@ -48114,14 +48377,14 @@ function Kit.fixed(t, longest)
 		if a.X > 0 and a.Y > 0 then
 			local px
 			if face ~= "clean" and face ~= "prose" and not Kit.PlainFont then
-				px = pixelFit(longest and string.rep("W", longest) or t.Text, a.X, a.Y, 200, false, face == "only")
+				px = pixelFit(longest and string.rep("W", longest) or Kit.words(t), a.X, a.Y, 200, false, face == "only")
 				if px then
 					setFace(t, "pixel")
 				end
 			end
 			if not px then
 				setFace(t, face == "prose" and "prose" or "clean")
-				px = math.max(6, math.floor(math.min(a.Y * 1.25, a.X / (longest and longest * 0.66 or math.max(0.3, widthOf(t.Text))))))
+				px = math.max(6, math.floor(math.min(a.Y * 1.25, a.X / (longest and longest * 0.66 or math.max(0.3, widthOf(Kit.words(t)))))))
 			end
 			px = Kit.wordSize(t, px)
 			if t.TextSize ~= px then
@@ -49600,6 +49863,7 @@ local function mattr(k)
 	local f = mattrPlayer and mfolder(mattrPlayer)
 	return f and f:GetAttribute(k)
 end
+DuelConfig.OG.Limit = 0 -- (the first-players tag is off here: every tester is a maker in Studio; its own section turns it on)
 -- tests move bodies by hand: the server's speed check (Security.Mover) is relaxed, and tested on its own
 local realMaxSpeed = DuelConfig.Security.MaxSpeed
 DuelConfig.Security.MaxSpeed = 1e9
@@ -50783,6 +51047,83 @@ do -- JOIN GROUP: Roblox's window only after the playtime (between fights) or th
 	table.clear(index.data)
 	SS.PromptFeedbackSubmissionAsync = function() end
 	GP.Last, GP.Done = -math.huge, { Playtime = true, Rate = true, Tutorial = true }
+end
+do -- THE FIRST PLAYERS (Duels.OG): 250 spots, one each, never two for the same player, the tag next to the name
+	local OGs, AdO, PrO, NT, LbO = env.require(sfolder.OG), env.require(sfolder.Admin), env.require(sfolder.Profile), env.require(cfolder.NameTag), env.require(sfolder.Leaderboard)
+	local C0, realAdmin = DuelConfig.OG, AdO.Is
+	check(C0.Opens == 1798761600, "OG: opens on 1 January 2027, 00:00 UTC")
+	local store = E.game:GetService("DataStoreService"):GetDataStore("DuelOG_v1")
+	local function reset(p)
+		p:SetAttribute("OG", nil)
+		p:SetAttribute("OGNew", nil)
+	end
+	OGs.Forget()
+	-- a maker wears it without taking a spot
+	C0.Limit = 3
+	OGs.Join(p1)
+	check(p1:GetAttribute("OG") == 0 and store.data.First == nil and not p1:GetAttribute("OGNew"), "OG: a maker (and Studio) wears the tag, no spot taken, nothing saved")
+	reset(p1)
+	AdO.Is = function() return false end
+	local opens = C0.Opens
+	C0.Opens = os.time() + 1e6
+	OGs.Join(p1)
+	check(p1:GetAttribute("OG") == nil and store.data.First == nil, "OG: before the opening nobody takes a spot")
+	C0.Opens = 0
+	local d1 = PrO.Get(p1)
+	local had, wore = d1.Owned.TitleOG, d1.Equipped.Title
+	d1.Owned.TitleOG, d1.Equipped.Title = nil, nil
+	OGs.Step()
+	E.__STEP(0.1)
+	check(p1:GetAttribute("OG") == 1 and p1:GetAttribute("OGNew") == true and d1.Owned.TitleOG and d1.Equipped.Title == "TitleOG", "OG: whoever was here when it opened gets a spot, the title, and wears it")
+	reset(p1)
+	OGs.Forget()
+	OGs.Join(p1)
+	check(p1:GetAttribute("OG") == 1 and not p1:GetAttribute("OGNew") and store.data.First.N == 1, "OG: the next visit (another server): the same number, no second spot")
+	-- the DataStore does not answer: asked again, one spot
+	store.Fail = 1
+	OGs.Forget()
+	OGs.Join(p2)
+	check(p2:GetAttribute("OG") == nil and store.data.First.N == 1, "OG: no answer, no tag yet")
+	OGs.Step()
+	E.__STEP(0.1)
+	check(p2:GetAttribute("OG") == 2 and store.data.First.N == 2, "OG: asked again by itself, one spot")
+	-- another server gave the last spot meanwhile
+	store.data.First = { N = 3, Ids = { ["1"] = 1, ["2"] = 2, ["900"] = 3 } }
+	OGs.Join(p3)
+	check(p3:GetAttribute("OG") == nil and store.data.First.N == 3 and store.data.First.Ids["3"] == nil, "OG: after the last spot nobody gets in")
+	check(OGs.Has(900) and OGs.Has(1) and not OGs.Has(3) and LbO.OG(900), "OG: the leaderboards know who is on the list")
+	C0.Limit = 250
+	local full = { N = 0, Ids = {} }
+	store.data.First = full
+	OGs.Forget()
+	for i = 1, 260 do
+		local someone = E.__inst("Player")
+		someone.UserId = 5000 + i
+		someone.Parent = p1.Parent
+		OGs.Join(someone)
+		someone.Parent = nil
+	end
+	local n = 0
+	for _ in pairs(store.data.First.Ids) do n += 1 end
+	check(store.data.First.N == 250 and n == 250 and store.data.First.Ids["5250"] == 250 and store.data.First.Ids["5251"] == nil, "OG: exactly 250 players, not one more")
+	-- the tag on the screens
+	local KitO = env.require(cfolder.UIKit)
+	local l = E.__inst("TextLabel")
+	NT.Set(l, "A<B&C", true)
+	check(l.RichText and l.Text:find("[OG]</font> A&lt;B&amp;C", 1, true) ~= nil and KitO.words(l) == "[OG] A<B&C", "name tag: in front of the name, whatever is in the name")
+	NT.Set(l, "A<B", false)
+	check(not l.RichText and l.Text == "A<B", "name tag: without it the name is as it was")
+	Menu.Go("Main")
+	E.__STEP(1)
+	check(KitO.words(ms.CardName or Menu.Screens.Main.CardName):find("^%[OG%] ") ~= nil, "name tag: on your card on the home menu")
+	check(not DuelConfig.ShopById.TitleOG.Price and not DuelConfig.Cosmetics.ForSale(DuelConfig.ShopById.TitleOG), "OG: never sold")
+	reset(p1)
+	reset(p2)
+	d1.Owned.TitleOG, d1.Equipped.Title = had, wore
+	PrO.Changed(p1)
+	AdO.Is, C0.Limit, C0.Opens = realAdmin, 0, opens
+	OGs.Forget()
+	store.data.First = nil
 end
 -- SHOP: coins from the server, buy (with a confirm press) / equip; Robux products with id 0 are not shown
 local Profile = env.require(sfolder.Profile)

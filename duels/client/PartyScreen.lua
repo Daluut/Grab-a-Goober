@@ -18,6 +18,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
@@ -146,21 +147,21 @@ local function refresh()
 			if m then
 				local f = DuelConfig.Roster[m.Fighter or 1]
 				FighterArt.Set(seat.Face, m.Fighter or 1)
-				seat.Who.Text = string.upper(tostring(m.Name))
+				NameTag.Set(seat.Who, string.upper(tostring(m.Name)), NameTag.Is(m.UserId))
 				seat.Who.TextColor3 = (me() and m.UserId == me().UserId) and C.Gold or C.Paper
 				seat.Fighter.Text = f and f.Name or ""
 			elseif online then
-				seat.Who.Text = team == 1 and "OPEN" or "RIVAL " .. i
+				NameTag.Set(seat.Who, team == 1 and "OPEN" or "RIVAL " .. i)
 				seat.Who.TextColor3 = C.Dim
 				seat.Fighter.Text = team == 1 and "FRIEND OR ONLINE" or "FOUND ONLINE"
 				seat.FaceBox.Visible = false
 			elseif snap.Mode == "2v2" then
-				seat.Who.Text = "CPU"
+				NameTag.Set(seat.Who, "CPU")
 				seat.Who.TextColor3 = C.Dim
 				seat.Fighter.Text = "FILLS THE EMPTY SEAT"
 				seat.FaceBox.Visible = false
 			else
-				seat.Who.Text = "OPEN"
+				NameTag.Set(seat.Who, "OPEN")
 				seat.Who.TextColor3 = C.Dim
 				seat.Fighter.Text = "WAITING FOR A FRIEND"
 			end
@@ -207,7 +208,7 @@ function PartyScreen.RefreshList()
 		row.Frame.Visible = p ~= nil
 		row.UserId = p and p.UserId
 		if p then
-			row.Who.Text = string.upper(p.DisplayName)
+			NameTag.Set(row.Who, string.upper(p.DisplayName), NameTag.Is(p))
 		end
 	end
 	ui.NoOne.Visible = #list == 0

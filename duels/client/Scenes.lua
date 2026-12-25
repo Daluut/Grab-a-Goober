@@ -106,7 +106,7 @@ local function entrant(slot, o)
 		{ Kind = "Text", Id = "Title" .. slot, Z = 9, If = function(ctx)
 			return ctx.P[slot] ~= nil and not small
 		end, In = at + 0.45, AX = ax, Align = align, Color = C.Gold, Stroke = 2, Text = p("Title"), Keys = { { at + 0.45, X = cx - dir * 7, Y = cy + 3, W = cw - 74, H = 7, T = 0 }, { at + 0.85, T = 1, E = "Linear" } } },
-		{ Kind = "Text", Id = "Who" .. slot, Z = 9, If = here, In = at + 0.5, AX = ax, Align = align, Color = C.Paper, Stroke = 2, Text = p("Who"), Keys = { { 0, X = cx - dir * 7, Y = cy + (small and 9 or 17), W = cw - (small and 42 or 74), H = 8 } } },
+		{ Kind = "Text", Id = "Who" .. slot, Z = 9, If = here, In = at + 0.5, AX = ax, Align = align, Color = C.Paper, Stroke = 2, Rich = true, Text = p("Who"), Keys = { { 0, X = cx - dir * 7, Y = cy + (small and 9 or 17), W = cw - (small and 42 or 74), H = 8 } } },
 		{ Kind = "Emblem", Id = "Emblem" .. slot, Z = 9, In = at + 0.6, If = function(ctx)
 			return ctx.P[slot] ~= nil and (ctx.P[slot].Tier or 0) > 0
 		end, Tier = p("Tier"), Keys = { { at + 0.6, X = small and cx - dir * (cw - 20) or cx - dir * 16, Y = small and cy or 26, W = 34, H = small and 28 or 36, S = 2 }, { at + 0.72, S = 1, E = "In" } } },
@@ -375,7 +375,7 @@ Scenes.Ultimate = { Name = "Ultimate", Length = 8, Tracks = {
 	{ Kind = "Face", Id = "BigBust", Pic = "Bust", Z = 5, In = 0.62, Out = cut, AY = 1, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.62, X = at(420), Y = 272, W = 244, H = 244 }, { 0.76, X = at(126), E = "Out" }, { cut, X = at(122), E = "Linear" } } },
 	{ Kind = "Box", Id = "NameBand", Z = 7, In = name0 + 0.12, Out = cut, Color = k("C1"), Keys = { { name0 + 0.12, X = 240, Y = 196, W = 0, H = 50, R = -4 }, { name0 + 0.24, W = 520 } } },
 	{ Kind = "Box", Z = 8, In = name0 + 0.16, Out = cut, Color = C.Ink, Keys = { { name0 + 0.16, X = 240, Y = 196, W = 0, H = 40, R = -4 }, { name0 + 0.28, W = 520 } } },
-	{ Kind = "Text", Id = "Who", Z = 10, In = name0 + 0.26, Out = cut, Color = C.Paper, Stroke = 3, Text = k("Who"), Keys = { { 0, X = 240, Y = 160, W = 200, H = 13, R = -4 } } },
+	{ Kind = "Text", Id = "Who", Z = 10, In = name0 + 0.26, Out = cut, Color = C.Paper, Stroke = 3, Rich = true, Text = k("Who"), Keys = { { 0, X = 240, Y = 160, W = 200, H = 13, R = -4 } } },
 	{ Kind = "Text", Id = "UltName", Z = 11, In = name0 + 0.22, Out = cut, Color = k("C2"), Stroke = 5, Text = k("Name"), Keys = { { name0 + 0.22, X = 240, Y = 195, W = 400, H = 30, S = 2.2, R = -4 }, { name0 + 0.34, S = 1, E = "In" } } },
 	{ Kind = "Shake", At = name0 + 0.34, Amount = 0.5, Len = 0.25 },
 	{ Kind = "Flash", At = name0 + 0.34, Len = 0.1, Alpha = 0.55, Z = 12 },

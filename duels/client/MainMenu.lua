@@ -14,6 +14,7 @@ local Shared = RS:WaitForChild("Duels")
 local DuelConfig = require(Shared:WaitForChild("DuelConfig"))
 local Progression = require(Shared:WaitForChild("Progression"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
@@ -214,7 +215,14 @@ function MainMenu.Build(router, stage)
 	local function line(name, color, x, y, w, words)
 		return Kit.place(Kit.text(card, { Name = name, Text = words or "...", TextColor3 = color, TextXAlignment = LEFT, ZIndex = 6 }), x, y, w, 10)
 	end
-	self.CardName = line("Player", C.Paper, 54, 5, 90, string.upper(lp and lp.DisplayName or "PLAYER"))
+	self.CardName = line("Player", C.Paper, 54, 5, 90, "...")
+	local function name()
+		NameTag.Set(self.CardName, string.upper(lp and lp.DisplayName or "PLAYER"), NameTag.Is(lp))
+	end
+	if lp then
+		lp:GetAttributeChangedSignal("OG"):Connect(name)
+	end
+	name()
 	self.CardLevel = line("Level", C.Gold, 54, 17, 62, "LV 1")
 	local track = Kit.panel(card, { Name = "XpBar", Kind = "Inset", ZIndex = 6 })
 	Kit.place(track, 55, 29, 60, 4)

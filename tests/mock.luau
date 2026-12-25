@@ -1703,7 +1703,7 @@ local env = {
 	OverlapParams = OverlapParams, RaycastParams = RaycastParams, Font = Font, BrickColor = { new = function() return {} end, Random = function() return {} end },
 	__MADE = MADE,
 	Enum = Enum, Random = Random, Instance = Instance, game = game, workspace = Workspace, task = task, wait = wait, delay = delay, spawn = spawn,
-	tick = function() return now end, time = function() return now end, os = setmetatable({ clock = function() return now end, time = function() return 1700000000 + math.floor(now) end }, { __index = os }),
+	tick = function() return now end, time = function() return now end, os = setmetatable({ clock = function() return now end, time = function(t) return t and os.time(t) or 1700000000 + math.floor(now) end }, { __index = os }),
 	warn = function(...) log("WARN", ...) end, print = function(...) log("PRINT", ...) end,
 	typeof = function(v)
 		local mt = type(v) == "table" and getmetatable(v)

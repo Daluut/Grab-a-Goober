@@ -144,6 +144,9 @@ local function build(P, screen, router)
 			if face.Fighter ~= (router.Chosen or 1) then
 				FighterArt.Set(face, router.Chosen or 1)
 			end
+			who.RichText = screen.CardName.RichText -- (the [OG] tag: narrower letters, so a long name keeps its room)
+			Kit.setFace(who, who.RichText and "clean" or "pixel")
+			P:Resize(who, who.RichText and 15 or 14)
 			who.Text, level.Text = screen.CardName.Text, screen.CardLevel.Text
 			coins.Text, wins.Text = screen.CardCoins.Text, (screen.CardWins.Text:gsub("%s*WINS?", "W"))
 			xp.Size = screen.CardXp.Size

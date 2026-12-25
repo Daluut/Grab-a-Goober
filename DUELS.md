@@ -276,3 +276,5 @@ progression, extra arenas or menus until this mode is finished.
 | C212 | CHARACTER EDITS: five beat-cut videos (SUMI, GRIMHOLD, KAGE, RIME, all 17) with own 8-bit tunes: `tools/shorts/edits.py`, `phonk.py`, `SET=5` |
 | C213 | FIGHT THUMBNAILS: eight game page pictures of big blows, no words, real pixels: `tools/fight_thumbs.py` |
 | C214 | TRAILER REDONE: SUMI and GRIMHOLD in, nearer camera, every cut on a blow, 2V2, all eight arenas; 38 s and a 29 s cut for the game page: `tools/shorts/roblox_trailer.py` |
+| C215 | OG TITLE: the first 250 players who join from the release on keep an [OG] tag next to their name (home, profile, versus, floor label, party, leaderboards, chat) and the title OG, for good: `server/OG.lua`, `client/NameTag.lua`, `DuelConfig.OG` |
+| C216 | OG SHORT: `PIXELCLASH_OG_01`, 17 s, spoken, the game's own screens over fights: `tools/shorts/og_short.py`, `voice.py` |

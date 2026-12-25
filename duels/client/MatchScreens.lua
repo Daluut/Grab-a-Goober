@@ -17,6 +17,7 @@ local Players = game:GetService("Players")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local NameTag = require(script.Parent:WaitForChild("NameTag"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
@@ -234,7 +235,7 @@ local function side(slot)
 	local out = {
 		Id = n, Name = r.Name, Title = title and title.Name or r.Title:upper(), Accent = r.Accent, Skin = skinOf(m),
 		Dark = banner and banner.Color or r.Accent:Lerp(C.Ink, 0.62), Motif = r.Kit.UltFx, C1 = r.Kit.UltColor, C2 = r.Kit.UltColor2,
-		Who = owner and owner.DisplayName or (m:GetAttribute("Partner") and "CPU" or "PLAYER " .. slot),
+		Who = owner and NameTag.Words(owner.DisplayName, NameTag.Is(owner)) or (m:GetAttribute("Partner") and "CPU" or "PLAYER " .. slot),
 	}
 	if wsa("Ranked", false) == true and owner then
 		local ladder = (wsa("Size", 2) or 2) > 2 and "Two" or "One"
