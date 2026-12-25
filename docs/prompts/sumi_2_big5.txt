@@ -1,0 +1,24 @@
+Generate FIVE brand new BIG pictures for my own pixel-art fighting game, one after the other, each as its own separate picture. SUMI and her doll ODETTE are my own original characters, not from any film, series, book or other game. Two pictures from my game are attached. Do not edit them.
+- PICTURE 1 (one sprite on green) shows who SUMI and ODETTE are: faces, hair, clothes, gold lines, heart. Take ONLY that from it, not the big head and not the chunky pixels.
+- PICTURE 2 (four other fighters) shows the drawing technique. SUMI looks different from them.
+
+WHO THEY ARE, the same in all 5 pictures
+SUMI, a grown woman of about 25, a dancer who fights side by side with her doll. Cool, focused, one eyebrow raised. Jet-black hair in a sharp chin-length bob with a straight fringe, the tips deep crimson. Light skin, grey eyes, one long gold earring. A sleeveless midnight-blue coat with silver edges, closed at the top, split into two long tails from the waist down, a wide silver sash, tight black trousers, high black boots. Long white gloves up to above the elbow with a thin gold ring on every finger.
+ODETTE, her doll: from head to shoes about HALF as tall as SUMI, slim. White PORCELAIN face, arms and legs, broken once and mended with clear GOLD lines, one down over the eye. Long straight white hair, a layered crimson dress like flower petals, pointed crimson shoes. In the middle of her chest is a small round GOLD CLOCKWORK HEART. Her eyes are closed, her face is calm. She is not made of wood and not scary.
+THREADS = two thin straight GOLD lines, one pixel wide, from SUMI's fingers to the doll.
+SUMI always faces RIGHT unless I say otherwise.
+
+BACKGROUND
+- ONE flat bright GREEN (#00FF00) everywhere, also in every gap between arms, legs, coat tails and doll. Only pictures 4 and 5 have no green.
+- NO green anywhere on them or in any effect.
+- No text, numbers, borders, shadows or floor. NEVER draw an enemy or another person.
+
+TECHNIQUE
+- The same as picture 2: detailed game art in pixels with FINE, small pixels. Normal proportions: a normal-sized head, a real neck, the face of a grown woman. NOT chibi.
+- Hair in many separate strands with several shades, polished porcelain with hard highlights, detailed eyes with an iris, a pupil and a light spot. Clean dark outline all the way round, also round the doll. No blur, no text, no border.
+
+1. sumi_portrait_full. Square, green background. Head, shoulders and upper chest, turned slightly RIGHT and looking right. Cool, one eyebrow raised, mouth closed. ODETTE floats close behind her back shoulder on the LEFT, small, eyes closed, gold lines and heart visible. The whole head and the whole head of the doll are inside the picture with space above. The body runs off the bottom edge.
+2. sumi_portrait_hurt. Square, green background. Same size, position and angle as picture 1 of this list, but she has just lost: one eye squeezed shut, teeth gritted, hair messy over the face, dirt smudges, a torn collar. ODETTE hangs tired over the shoulder. No blood.
+3. sumi_bust_ult. Square, green background. From the waist up, in an action pose. SUMI in front, turned slightly RIGHT, eyes shining GOLD, a wild smile, front open palm pushed out to the lower right. Right behind her on the LEFT stands ODETTE, now as BIG as SUMI, eyes OPEN and shining gold, all gold lines and the heart shining, her palm pushed out the same way. Both whole heads are in the TOP HALF, nothing covers either face, everything stays inside the picture.
+4. sumi_eyes_closeup. A very wide, thin banner, 4 times as wide as tall, framed like the eye banners in picture 2. An extreme close-up of ONLY SUMI's eyes, edge to edge: grey eyes with a gold shine, sharp black eyebrows, both eyes fully visible, looking RIGHT. Black fringe along the top, black hair with crimson tips at both sides. No mouth, no full face, NO GREEN and NO WHITE anywhere behind her: hair and skin fill the whole banner.
+5. sumi_name_card. A very wide banner, 5 times as wide as tall, like the landscape banner at the bottom of picture 2 but a different place. The stage of a grand old empty theatre at night: heavy crimson curtains, rows of dark seats, one pale spotlight, gold threads hanging from the ceiling. SUMI stands on the RIGHT, seen from the chest up, looking LEFT, ODETTE floating at her shoulder, both heads whole inside the picture. The left half is empty, softly lit stage.

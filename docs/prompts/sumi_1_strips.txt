@@ -1,41 +1,37 @@
-Generate brand new images for my own game. SUMI and her doll ODETTE are my own original characters. They are not from any film, series, book or other game, so do not make them look like anyone else. Three pictures from my game are attached. Do not edit them.
-- PICTURE 1 (small sprites on green) shows SUMI and ODETTE exactly as they look, and the exact SIZE and format of the game sprites. It is the same pose four times only to show the format: your poses are all different.
-- PICTURE 2 (four other fighters of my game) shows how detailed the five big pictures in PART B are. It is ONLY for the drawing technique: SUMI looks different from them.
-- PICTURE 3 (one large sprite) shows SUMI and ODETTE enlarged, ONLY so that you can see every detail of faces, clothes, gold lines and heart. NEVER draw them that large in PART A.
+Generate brand new sprite strips for my own pixel-art fighting game. SUMI and her doll ODETTE are my own original characters, not from any film, series, book or other game.
+ONE picture from my game is attached. The FIRST sprite on the LEFT is SUMI with ODETTE: she is the one you draw. The other four are fighters of the same game. They are there ONLY so that you see the size and the body shape. Never draw them, never edit the picture.
+
+THE MOST IMPORTANT RULE: CHIBI, SMALL
+- SUMI has EXACTLY the body of the sprites in the attached picture: a very BIG HEAD (more than one third of her whole height), a SHORT body, SHORT legs, small hands and feet. She is under 3 heads tall in every pose of every strip.
+- WRONG: long legs, a small head, realistic or tall proportions, a detailed anime drawing, one large character filling the picture.
+- Every pose is a SMALL FULL BODY sprite, hair to boots, with a lot of empty green above and below. Beside the four fighters she would look like one of them.
+- Chunky, clearly visible pixels, as if each sprite was drawn on a 128 x 128 grid and enlarged. Solid dark outline. No blur, no soft glow, no fine details.
+- Check before every strip: is the head big, are the legs short, is she small? If not, draw it again.
 
 HOW MANY
-- Make ALL 41 pictures below in order, in one go: PART A is 36 sprite strips (1 to 36), PART B is 5 big pictures (37 to 41).
-- 41 SEPARATE pictures. Never put two in one picture, never skip one, never repeat one.
+- 36 sprite strips, in order. One strip = ONE separate very wide picture. Never put two strips in one picture, never skip or repeat one.
 - Do not stop to ask me anything. Go straight on to the next one.
-- Only if you reach a limit: stop, tell me the number of the last picture you finished, and carry on from the next one when I write "next".
+- Only if you reach a limit: stop, tell me the number of the last strip you finished, and carry on from the next one when I write "next".
 
-WHO THEY ARE, the same in all 41 pictures
+WHO THEY ARE, the same in all 36 strips
 SUMI, a grown woman of about 25, a dancer who fights side by side with her doll. Cool, focused, one eyebrow raised. Jet-black hair in a sharp chin-length bob with a straight fringe, the tips deep crimson. Light skin, grey eyes, one long gold earring. A sleeveless midnight-blue coat with silver edges, closed at the top, split into two long tails from the waist down, a wide silver sash, tight black trousers, high black boots. Long white gloves up to above the elbow with a thin gold ring on every finger.
-ODETTE, her doll: from head to shoes about HALF as tall as SUMI, slim. White PORCELAIN face, arms and legs, broken once and mended with clear GOLD lines, one down over the eye. Long straight white hair, a layered crimson dress like flower petals, pointed crimson shoes. In the middle of her chest is a small round GOLD CLOCKWORK HEART. Her eyes are closed, her face is calm. She is not made of wood and not scary.
+ODETTE, her doll: from head to shoes about HALF as tall as SUMI, also chibi with a big head, slim. White PORCELAIN face, arms and legs, broken once and mended with clear GOLD lines, one down over the eye. Long straight white hair, a layered crimson dress like flower petals, pointed crimson shoes. In the middle of her chest is a small round GOLD CLOCKWORK HEART. Her eyes are closed, her face is calm. She is not made of wood and not scary.
 THREADS = two thin straight GOLD lines, one pixel wide, from SUMI's fingers to the doll.
 SUMI always faces RIGHT unless I say otherwise.
 
 BACKGROUND
-- ONE flat bright GREEN (#00FF00) everywhere, also in every gap between arms, legs, coat tails and doll. Only pictures 40 and 41 have no green.
+- ONE flat bright GREEN (#00FF00) everywhere, also in every gap between arms, legs, coat tails and doll.
 - NO green anywhere on them or in any effect.
 - No text, numbers, borders, shadows or floor. NEVER draw an enemy or another person.
 
-=== PART A: pictures 1 to 36, SPRITE STRIPS, exactly like picture 1 ===
-
-SIZE, the most important rule
-- Every pose is a SMALL FULL BODY sprite, from the hair to the boots. Both feet are visible.
-- Chibi body: very big head, short body, short legs, about 3 heads tall, exactly as in picture 1.
-- NEVER draw a portrait, a close-up or one large character in part A. This is true for strip 36 just as much as for strip 1.
-- Chunky pixels, as if each sprite was drawn on a 128 x 128 grid and enlarged. Solid dark outline. No blur, no soft glow.
-
 FORMAT
-- One strip = ONE very wide picture with a single row of EXACTLY the number of poses I ask for, evenly spaced, with wide empty space between them. Nothing touches the next pose, not even the doll, a thread or an effect.
+- One strip = a single row of EXACTLY the number of poses I ask for, evenly spaced, with wide empty space between them. Nothing touches the next pose, not even the doll, a thread or an effect.
 - Same head size, body size, face, hair, clothes and colours in every pose. ODETTE is always the same size too. Feet on the same invisible line, except in the air.
 
 WORDS I USE
 - HOVER = where ODETTE is whenever I do not say anything else: she floats close behind SUMI's BACK shoulder (the LEFT side of the picture), upright, feet hanging down, on two THREADS, never touching the ground. She is in EVERY pose of strips 1 to 34, except where I write ALONE.
 - CLOSE = ODETTE pressed right up against SUMI's back, so that the whole pose stays narrow.
-- GUARD = ready to fight, the pose of picture 1 made a little narrower: feet apart, knees a little bent, front arm stretched forward with the palm up, back hand raised beside the head holding the THREADS, ODETTE in HOVER.
+- GUARD = ready to fight, the pose of SUMI in the attached picture made a little narrower: feet apart, knees a little bent, front arm stretched forward with the palm up, back hand raised beside the head holding the THREADS, ODETTE in HOVER.
 - SUMI fights HERSELF, with open palms, elbows and long kicks, like a dancer who is also a martial artist: up on her toes, a turn of the hips, a sharp strike, a clean stop. Her coat tails follow every movement a moment later.
 - SMEAR = a solid white crescent with a crimson edge, hard edges, showing the path her hand or foot just took, close to the body.
 - SPARKS = a few small solid gold squares with hard edges.
@@ -76,18 +72,5 @@ WORDS I USE
 32. sumi_taunt, 6 poses. 1 crosses her arms. 2 ODETTE floats to the front and bows. 3 ODETTE shakes her head slowly. 4 SUMI flicks her hair. 5 waves the enemy closer with two fingers. 6 GUARD.
 33. sumi_victory, 6 poses. 1 GUARD, breathing out. 2 lets ODETTE down on the ground in front of her. 3 takes both her small hands. 4 they turn in a dance, SUMI bent down to her. 5 lets go, both step back. 6 both bow deeply to the right, SUMI smiling a little.
 34. sumi_timeover, 4 poses, standing. 1 looks up, surprised. 2 lets her arms sink. 3 threads slack, ODETTE droops against her side. 4 head down, one hand on ODETTE's back.
-35. odette_awake, 8 poses. ONLY the doll, now AWAKE and exactly as TALL as SUMI in picture 1, full body, about 3 heads tall, no SUMI, no threads. The same white porcelain, gold lines, long white hair, crimson petal dress and gold heart. Eyes OPEN and shining gold, all her gold lines shining. She fights facing RIGHT, in time with strip 5. 1 HIT: open palm driven right at chest height, front lunge, SMEAR. 2 spinning on one tiptoe, dress flat. 3 HIT: a long straight kick to the right at head height, SMEAR. 4 crouching deep, both arms swung back. 5 jumped high, knees pulled up. 6 at the top, turning in the air. 7 HIT, the biggest: comes down with a flying heel kick to the lower right, huge SMEAR, many SPARKS. 8 landed, a deep bow, one leg behind her.
-36. odette_hand, 6 poses. ONLY one GIANT HAND, no person. The hand of a porcelain doll: smooth white fingers with round joints, clear gold lines like mended cracks, a thin gold ring on every finger, a short crimson sleeve of flower petals at the wrist. In every pose it is as wide as SUMI in picture 1 is tall. It comes from ABOVE: wrist at the top, fingers and palm at the bottom. 1 only the fingertips, coming down out of a flat gold ring, THREADS. 2 the whole hand, fingers spread wide, palm facing DOWN. 3 falling, fingers bent back by the speed, white lines above it. 4 HIT: pressed flat on the ground, palm down, fingers spread, a solid gold blast shooting out low to the left and the right. 5 still pressing, knuckles bent, small SPARKS and dust. 6 breaking up into gold and white squares.
-
-
-=== PART B: pictures 37 to 41, FIVE BIG PICTURES, in the technique of picture 2 ===
-
-STOP drawing small sprites now. Part B has a completely different style. From picture 1 take ONLY who they are, not the big head and not the chunky pixels.
-- The same technique as picture 2: detailed game art in pixels with FINE, small pixels. Normal proportions: a normal-sized head, a real neck, the face of a grown woman. NOT chibi.
-- Hair in many separate strands with several shades, polished porcelain with hard highlights, detailed eyes with an iris, a pupil and a light spot. Clean dark outline all the way round, also round the doll. No blur, no text, no border.
-
-37. sumi_portrait_full. Square, green background. Head, shoulders and upper chest, turned slightly RIGHT and looking right. Cool, one eyebrow raised, mouth closed. ODETTE floats close behind her back shoulder on the LEFT, small, eyes closed, gold lines and heart visible. The whole head and the whole head of the doll are inside the picture with space above. The body runs off the bottom edge.
-38. sumi_portrait_hurt. Square, green background. Same size, position and angle as picture 37, but she has just lost: one eye squeezed shut, teeth gritted, hair messy over the face, dirt smudges, a torn collar. ODETTE hangs tired over the shoulder. No blood.
-39. sumi_bust_ult. Square, green background. From the waist up, in an action pose. SUMI in front, turned slightly RIGHT, eyes shining GOLD, a wild smile, front open palm pushed out to the lower right. Right behind her on the LEFT stands ODETTE, now as BIG as SUMI, eyes OPEN and shining gold, all gold lines and the heart shining, her palm pushed out the same way. Both whole heads are in the TOP HALF, nothing covers either face, everything stays inside the picture.
-40. sumi_eyes_closeup. A very wide, thin banner, 4 times as wide as tall, framed like the eye banners in picture 2. An extreme close-up of ONLY SUMI's eyes, edge to edge: grey eyes with a gold shine, sharp black eyebrows, both eyes fully visible, looking RIGHT. Black fringe along the top, black hair with crimson tips at both sides. No mouth, no full face, NO GREEN and NO WHITE anywhere behind her: hair and skin fill the whole banner.
-41. sumi_name_card. A very wide banner, 5 times as wide as tall, like the landscape banner at the bottom of picture 2 but a different place. The stage of a grand old empty theatre at night: heavy crimson curtains, rows of dark seats, one pale spotlight, gold threads hanging from the ceiling. SUMI stands on the RIGHT, seen from the chest up, looking LEFT, ODETTE floating at her shoulder, both heads whole inside the picture. The left half is empty, softly lit stage.
+35. odette_awake, 8 poses. ONLY the doll, now AWAKE and exactly as TALL as SUMI in the attached picture, full body, the same chibi body with a big head and short legs, no SUMI, no threads. The same white porcelain, gold lines, long white hair, crimson petal dress and gold heart. Eyes OPEN and shining gold, all her gold lines shining. She fights facing RIGHT, in time with strip 5. 1 HIT: open palm driven right at chest height, front lunge, SMEAR. 2 spinning on one tiptoe, dress flat. 3 HIT: a long straight kick to the right at head height, SMEAR. 4 crouching deep, both arms swung back. 5 jumped high, knees pulled up. 6 at the top, turning in the air. 7 HIT, the biggest: comes down with a flying heel kick to the lower right, huge SMEAR, many SPARKS. 8 landed, a deep bow, one leg behind her.
+36. odette_hand, 6 poses. ONLY one GIANT HAND, no person. The hand of a porcelain doll: smooth white fingers with round joints, clear gold lines like mended cracks, a thin gold ring on every finger, a short crimson sleeve of flower petals at the wrist. In every pose it is as wide as SUMI in the attached picture is tall. It comes from ABOVE: wrist at the top, fingers and palm at the bottom. 1 only the fingertips, coming down out of a flat gold ring, THREADS. 2 the whole hand, fingers spread wide, palm facing DOWN. 3 falling, fingers bent back by the speed, white lines above it. 4 HIT: pressed flat on the ground, palm down, fingers spread, a solid gold blast shooting out low to the left and the right. 5 still pressing, knuckles bent, small SPARKS and dust. 6 breaking up into gold and white squares.
