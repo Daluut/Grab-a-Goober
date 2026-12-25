@@ -53,7 +53,7 @@ STAND_H = 112         # how tall new art should stand (about; the checks warn wh
 STAND_SLACK = 16
 
 FOLDERS = ["01_kodi", "02_volt", "03_ganto", "04_odo", "05_brakka", "06_seiryu", "07_marlo", "08_nyx",
-           "09_rime", "10_lin", "11_tink", "12_aurel", "13_pip", "14_grimhold", "15_tesshin", "16_kage",
+           "09_rime", "10_sumi", "11_tink", "12_aurel", "13_pip", "14_grimhold", "15_tesshin", "16_kage",
            "17_vesper"]
 
 # name -> (frames per second, loop, impact frame or None, on the ground)
@@ -90,7 +90,9 @@ THIRD = {
     "crouch_block": (8, True, None, True), "heavy": (14, False, 5, True), "dash_attack": (16, False, 3, True),
     "knockback": (12, False, None, None), "downed": (8, False, None, None),
 }
-ANIMS = dict(MUST, **SECOND, **THIRD)
+# bodies beside the fighter's own (SUMI's ODETTE life-size, and her giant hand): Fx draws them, on nobody's clock
+OTHERS = {"partner": (10, False, None, None), "giant_hand": (12, False, None, None)}
+ANIMS = dict(MUST, **SECOND, **THIRD, **OTHERS)
 # The brief's own file names (assets/fighters/<name>/<name>_<anim>.png) -> the animation each one is.
 # A file there replaces the frames of the same animation from assets/duels/source/v2.
 BRIEF = {
@@ -107,7 +109,8 @@ BRIEF = {
     "timeover": "timeover",
 }
 # (not asked for by the brief, but a file by this name works: tools/classic_v2.py --again makes them)
-BRIEF_MORE = {"walkback": "walkbackA", "dash_back": "dodge_back", "block_hit": "block_hit", "hurt_heavy": "hurt_heavy", "downed": "downed"}
+BRIEF_MORE = {"walkback": "walkbackA", "dash_back": "dodge_back", "block_hit": "block_hit", "hurt_heavy": "hurt_heavy", "downed": "downed",
+              "odette_awake": "partner", "odette_hand": "giant_hand"}
 # the order NEW art is packed in, the order it is asked for: each batch lands after the last one, so a sheet that is
 # full never changes again and is uploaded once (new frames only fill the last sheet, or start another)
 NEW_ORDER = ["run", "heavy", "grab_start", "grab_miss", "grab_connect", "grab_throw", "turn", "apex", "crouch_down",
@@ -148,7 +151,6 @@ ULT_ART = {"ult_power", "ult_claws", "ult_palm"}
 STAND_IN = {
     "02_volt": {("ult_power", 0): ("J3", 0), ("ult_power", 1): ("block_hold", 0)},
     "01_kodi": {("ult_claws", 0): ("J2", 0), ("ult_claws", 1): ("J2", 3)},
-    "10_lin": {("ult_palm", 0): ("J2", 0), ("ult_palm", 1): ("dodge_forward", 3), ("ult_palm", 2): ("J3", 6)},
 }
 ULT = {
     "01_kodi": {  # WINTER BEAR: feral crouch, double-claw swipe, upward claw, overhead claw
@@ -188,10 +190,6 @@ ULT = {
         "ult_start": [("J1", 0, .6)],
         "ult_loop": [("J2", 0, .5, "hit")],
         "ult_end": [("J2", 4, .3), ("J2", 5, .4)]},
-    "10_lin": {  # RINGING BELLS: the charm on its cord, then the palm
-        "ult_start": [("J1", 0, .4)],
-        "ult_loop": [("J1", 1, .1), ("J1", 2, .3, "hit"), ("ult_palm", 0, .2), ("ult_palm", 1, .4, "hit")],
-        "ult_end": [("ult_palm", 2, .6)]},
     "11_tink": {  # SCRAP TITAN: wound up while the scrap flies in, the swing across, the smash
         "ult_start": [("J1", 0, .2), ("J3", 0, .35)],
         "ult_loop": [("J1", 1, .05), ("J1", 2, .3, "hit"), ("J3", 1, .1), ("J3", 2, .08), ("J3", 3, .27, "hit")],
@@ -746,7 +744,7 @@ def build(src, out, lua, check_only, new=None):
                 parts.insert(1, f"Impact = {impact}")
             if hitbox:
                 parts.append("Hit = { %d, %d, %d, %d }" % tuple(hitbox))
-            more = (f["override"].get(a) or {}) if not old else {}
+            more = (f["override"].get(a) or {}) if not old or a not in f["fresh"] else {}
             if more.get("timed"):  # an ability whose drawings follow its own clock (two blows in one strip)
                 parts.append("Timed = true")
             if more.get("flurry"):  # ult_loop: the frame each beat of the ultimate's scene shows

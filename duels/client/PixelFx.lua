@@ -10,7 +10,7 @@
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
 	For the abilities: Beam, Roar, Vine (a pillar), VineHook (a crook thrown on a vine), Trunk and Crown (a tree), Cleaver (a giant one, point down in the floor), Sunrise (half a sun out of the floor), GateFrame and GateDoors (a temple gate that slams shut), Stones and Planks (that gate in pieces), Feathers, Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
-	Gone (the outline a teleport leaves).
+	Gone (the outline a teleport leaves), HeartBolt and HeartBurst (a clockwork heart let go).
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
 
@@ -753,6 +753,48 @@ local function lotus(u, v, f, x, y)
 	return d < 0.8 and 4 or 2
 end
 
+-- a heart (1 = its edge, less = inside), about r across from the middle
+local function heartAt(u, v, r)
+	local x, y = u / r, -v / r + 0.12
+	local q = x * x + y * y - 0.72
+	return q * q * q - x * x * y * y * y
+end
+-- the blast from ODETTE's clockwork heart: a white-hot heart with two torn tails of light behind it
+local function heartBolt(u, v, f, x, y)
+	local h = u - 5
+	if heartAt(h, v, 6.4 + (f % 2) * 0.5) <= 0 then
+		return heartAt(h, v, 3.4) <= 0 and 4 or heartAt(h, v, 5) <= 0 and 3 or 2
+	end
+	local tail = (5 - u) / 19 -- 0 at the heart, 1 at the end
+	if tail > 0 and tail < 1 then
+		local w = (1 - tail) * 5.6 + ((x + f * 2) % 4 < 2 and 0.9 or -0.7)
+		local d = math.abs(v)
+		if d < w and not (tail > 0.45 and (x + y + f) % 3 == 0) then
+			return d < w * 0.35 and tail < 0.6 and 4 or d < w * 0.7 and 3 or 2
+		end
+	end
+	return 0
+end
+-- and where it lands: the heart's outline flying open, with sparks at eight points
+local function heartBurst(u, v, f, x, y)
+	local r = ({ 7, 11, 14.5, 16.5, 17.5 })[f]
+	local thick = ({ 0, 0.55, 0.72, 0.84, 0.92 })[f]
+	if heartAt(u, v, r) <= 0 then
+		if f == 1 or heartAt(u, v, r * thick) > 0 then
+			if f == 5 and (x + y) % 2 == 0 then
+				return 0
+			end
+			return f <= 2 and 4 or heartAt(u, v, r * (thick + 1) / 2) > 0 and 2 or 3
+		end
+		return 0
+	end
+	local d, a = math.sqrt(u * u + v * v), math.deg(math.atan2(v, u)) % 45
+	if f >= 2 and f <= 4 and d > r * 1.02 and d < r * 1.02 + 4 and math.abs(a - 22.5) < 5 then
+		return f == 2 and 4 or 3
+	end
+	return 0
+end
+
 -- somebody was here a moment ago: a body's outline coming apart in rows
 local function gone(u, v, f, x, y)
 	local shift = ((y // 2) % 2 == 0 and 1 or -1) * (f - 1) * 2.6
@@ -930,6 +972,7 @@ PixelFx.Shapes = {
 	Gauntlet = { N = 24, Frames = 4, Rule = gauntlet },
 	Lotus = { N = 30, Zoom = 1.2, Frames = 5, Rule = lotus },
 	Gone = { N = 28, Frames = 5, Rule = gone },
+	HeartBolt = { N = 32, Frames = 4, Rule = heartBolt }, HeartBurst = { N = 46, Frames = 5, Rule = heartBurst },
 	-- the hits and the floor (big: they stand BEHIND the fighters, so what reads is what flares out round them). Foot: how
 	-- far under the middle the floor is, in the rule's own units
 	RingBig = { N = 80, Zoom = 3.3, Frames = 5, Rule = function(u, v, f, x, y) -- (thins out in lines)

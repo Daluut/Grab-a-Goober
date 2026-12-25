@@ -103,6 +103,15 @@ RIG = {
         ],
         "eyes": [(50, 39, 54, 43), (61, 39, 65, 43)], "skin": (56, 45), "lash": (52, 38),
     },
+    "sumi": {  # (from her guard. Only the breath; ODETTE rides on it a little later, on her thread)
+        "strip": ("sumi_light_1.png", 1),
+        "parts": [
+            ("odette", lambda x, y: x < 38 and y < 71 and not (x > 35 and y > 50), [("y", 1, 0.32, lambda x, y: 1)]),
+            ("head", lambda x, y: 40 < x < 88 and y < 53 and not (x < 48 and y > 49), [("y", 1, 0.20, lambda x, y: 1)]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if y < 80 else 0)]),
+        ],
+        "eyes": [(60, 37, 67, 42), (76, 37, 80, 42)], "skin": (70, 45), "lash": (62, 37),
+    },
     "aurel": {  # (from the guard, sword up. Only the breath: head, and the cape's hems a little after it)
         "strip": ("aurel_light_1.png", 1),
         "parts": [

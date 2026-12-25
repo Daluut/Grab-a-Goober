@@ -4,7 +4,7 @@ return {
 	Name = "THE VERDANT RUINS",
 	Tagline = "The forest took the temple back",
 	Order = 3,
-	Home = { "ODO", "LIN", "GANTO" }, -- arcade: these fighters' home stage
+	Home = { "ODO", "SUMI", "GANTO" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
 		Atlas = 131528220955077, -- assets/duels/maps/OldWood.png

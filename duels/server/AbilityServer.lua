@@ -13,7 +13,7 @@
 	Ability.StruckWall(strike)             Ability.WallBetween(a, b) -> bool     Ability.Against(a, b) -> bool
 	Ability.Step(dt)                       Ability.Clear(model) (a new round: everything of theirs is gone)
 
-	Places are parts in workspace.DuelZones the clients draw (Fx): attributes Look, Color, Face, Width, Height, Until,
+	Places are parts in workspace.DuelZones the clients draw (Fx): attributes Look, Color, Face, Slot (whose it is), Width, Height, Until,
 	ArmAt, MatchId, Wall. A blinking fighter gets BlinkAt, BlinkFrom (x), a counter CounterAt, a stopped shot CutAt.
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -83,6 +83,7 @@ local function add(owner, def, x, face, key, wall)
 	p:SetAttribute("Look", def.Look or "")
 	p:SetAttribute("Color", r and r.Accent or Color3.new(1, 1, 1))
 	p:SetAttribute("Face", face)
+	p:SetAttribute("Slot", owner:GetAttribute("Slot") or 0)
 	p:SetAttribute("Width", def.Width)
 	p:SetAttribute("Height", def.Height)
 	p:SetAttribute("Wall", wall == true)
@@ -431,7 +432,9 @@ function Ability.Run(model, face, token, m, name, charge)
 				local r = api.Root(model)
 				local def = step.Zone or step.Wall
 				if r then
-					add(model, def, r.Position.X + f * def.Ahead, f, m.Key, step.Wall ~= nil)
+					local foe = def.Foe and target(model, f, def.Foe)
+					local rf = foe and api.Root(foe)
+					add(model, def, rf and rf.Position.X or r.Position.X + f * def.Ahead, f, m.Key, step.Wall ~= nil)
 				end
 			elseif step.Blink then
 				blink(model, f, step.Blink)

@@ -28,6 +28,7 @@ local Moves = require(RS.Duels:WaitForChild("Moves"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local FxConfig = require(RS.Duels:WaitForChild("FxConfig"))
 local Entrance = require(script.Parent:WaitForChild("Entrance"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local SLOW = DuelConfig.Rounds.KoSlow
@@ -559,6 +560,14 @@ function FighterView:Update(now, opponentX)
 	elseif self.Entering then
 		self.Entering = nil
 		self.Image.ImageTransparency = 0
+	end
+	-- squashed flat by something that came down on them (FxConfig.Squash): low and wide, then back up in two steps
+	local flat = not ent and FxConfig.Squash[self.Model:GetAttribute("UltLook") or ""]
+	local since = flat and tnow - (self.Model:GetAttribute("UltLookAt") or -math.huge)
+	if flat and since >= 0 and since < flat.Time and act ~= "block" then
+		local p = since < flat.Time * 0.6 and 1 or 0.5
+		ew, eh = 1 + (flat.W - 1) * p, 1 - (1 - flat.H) * p
+		cy -= (1 - eh) * (set.FootY - set.FrameH / 2) * SP * k -- (the soles stay where they are)
 	end
 	local sizeKey = k * 1e6 + ew * 1e3 + eh
 	if self.K ~= sizeKey then

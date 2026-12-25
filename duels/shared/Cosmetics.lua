@@ -25,7 +25,7 @@
 	  Anim = "Embers" | "Shine" (a Banner that moves: CosmeticFx.Banner), Dye (Skin: named dyes instead of a hue turn),
 	  Swatch (Skin: its colour chip), Club = true (usable only while subscribed to the PIXEL CLASH CLUB), Season = "S1" (from that season) }
 	A Skin with an image id of 0 is not uploaded yet: not sold, not shown (DuelConfig.Products' rule for ids).
-	UltSheet (KODI, VOLT, LIN): the skin's copy of the fighter's ultimate-only sheet (<SkinId>_2.png); 0 = the
+	UltSheet (KODI, VOLT): the skin's copy of the fighter's ultimate-only sheet (<SkinId>_2.png); 0 = the
 	skin is still sold and shown, its ultimate uses stand-in poses from its own first sheet meanwhile.
 
 	IDS YOU CREATE ON THE CREATOR HUB (all 0 / "" here until then; a 0 product is never shown or prompted):
@@ -99,7 +99,7 @@ Cosmetics.Items = {
 	{ Id = "SkinMarlo", Kind = "Skin", Fighter = 7, Name = "MARLO: SODIUM NIGHTS", Price = 1000, Sheets = { 98802221281874 }, Recolor = { 170, 1.05, 1 }, Desc = "Under the orange street lamps." },
 	{ Id = "SkinNyx", Kind = "Skin", Fighter = 8, Name = "NYX: GREEN SIGNAL", Price = 1000, Sheets = { 96007657421089 }, Recolor = { -120, 1.1, 1 }, Desc = "Every light on the board says go." },
 	{ Id = "SkinRime", Kind = "Skin", Fighter = 9, Name = "RIME: BLOOD MOON", Price = 1000, Sheets = { 95388820603340 }, Recolor = { 150, 1.1, 0.9 }, Desc = "Ice that froze under a red sky." },
-	{ Id = "SkinLin", Kind = "Skin", Fighter = 10, Name = "LIN: PLUM BLOSSOM", Price = 1000, Sheets = { 112105636078334 }, UltSheet = 81129244207229, Recolor = { 170, 0.9, 1.05 }, Desc = "Charms tied for the spring festival." },
+	{ Id = "SkinLin", Kind = "Skin", Fighter = 10, Name = "SUMI: PLUM BLOSSOM", Price = 1000, Sheets = { 0, 0, 0, 0 }, Recolor = { 170, 0.9, 1.05 }, Desc = "A coat dyed for the spring festival." }, -- (was LIN's: the id stays, so whoever owns it keeps it)
 	{ Id = "SkinTink", Kind = "Skin", Fighter = 11, Name = "TINK: COBALT COIL", Price = 1000, Sheets = { 115833843406134 }, Recolor = { 180, 1, 1 }, Desc = "Painted in the workshop's spare blue." },
 	{ Id = "SkinAurel", Kind = "Skin", Fighter = 12, Name = "AUREL: VERDIGRIS", Price = 1000, Sheets = { 117548310103494 }, Recolor = { 150, 1, 1, 30, 0.2 }, Desc = "Bronze armour gone green with age." },
 	{ Id = "SkinPip", Kind = "Skin", Fighter = 13, Name = "PIP: MIDNIGHT INK", Price = 1000, Sheets = { 88440087120885 }, Recolor = { 200, 1, 0.9 }, Desc = "Read by lantern after lights out." },

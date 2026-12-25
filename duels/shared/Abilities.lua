@@ -27,6 +27,7 @@
 	    Shot  = { Speed, Range, Radius, Up, Gravity, Ground, Eats, Burst, ...a Hit's numbers }. Up + Gravity = thrown in an
 	            arc; Eats = destroys this many enemy projectiles on its way; Burst = a Zone it leaves where it ends
 	    Zone  = { Ahead, Width, Height, Arm, Time, Hit or Slow, Once, Look }   a place on the floor (Width: each side)
+	            Foe = studs: under the nearest foe in front, if one is that near (else Ahead)
 	    Wall  = { Ahead, Width, Height, Time, Hp }   solid: stops bodies and enemy shots
 	    Blink = { To = "Behind" | "Above" | "Back", Range, Dist, Rise }   moves the body in an instant
 	  Pull = studs on a Hit: a clean one drags them to this far in front (never past the attacker, never away)
@@ -185,16 +186,20 @@ Abilities.List = {
 				{ At = 0.22, Wall = { Ahead = 3, Width = 0.6, Height = 6, Time = 2, Hp = 3, Look = "IceWall" } },
 			}, Cpu = { Near = 0, Far = 4, Threat = true } },
 	},
-	LIN = {
-		Q = { Name = "CHARM TOSS", Kind = "Shot", Text = "Eats one enemy projectile on its way", Sound = "Bell", Cooldown = 4,
-			Startup = 0.14, Active = 0.06, Recovery = 0.3,
+	SUMI = {
+		-- she points at them and pulls down: a porcelain hand as big as a house comes down where they stood
+		Q = { Name = "THE HAND", Kind = "Slam", Text = "A giant hand drops and squashes them flat", Sound = "Quake", Cooldown = 7,
+			Startup = 0.46, Active = 0.12, Recovery = 0.24,
 			Steps = {
-				{ At = 0.14, Shot = { Speed = 28, Range = 22, Radius = 1.1, Eats = 1, Damage = 10, Knock = 9, KnockUp = 5, HitStun = 0.5, Look = "Charm" } },
-			}, Cpu = { Near = 5, Far = 18 } },
-		E = { Name = "LOTUS PALM", Kind = "Counter", Text = "Catches a strike and answers with a palm", Sound = "Bell", Cooldown = 6,
-			Startup = 0.05, Active = 0.4, Recovery = 0.32, Show = { { 0, "block_hold" }, { 0.45, "special2", 3 } }, Cues = { { At = 0, Fx = "Lotus", Time = 0.42 } },
-			Counter = { 0.03, 0.45, { Damage = 15, Knock = 18, KnockUp = 10, HitStun = 0.7, Look = "PalmPink" } },
-			Steps = {}, Cpu = { Near = 0, Far = 4, Threat = true } },
+				{ At = 0.1, Zone = { Foe = 10, Ahead = 5, Width = 2.6, Height = 6, Arm = 0.36, Time = 0.14, Once = true, Look = "GiantHand",
+					Hit = { Damage = 14, Knock = 5, KnockUp = 0, HitStun = 0.72, Look = "HandPress" } } },
+			}, Cpu = { Near = 2, Far = 10 } },
+		-- ODETTE comes round in front of her, and the clockwork heart lets go of everything it has wound up
+		E = { Name = "HEART BLAST", Kind = "Shot", Text = "The doll fires a blast from her clockwork heart", Sound = "Rocket", Cooldown = 5,
+			Startup = 0.26, Active = 0.1, Recovery = 0.34, Drive = { { 0.26, 0.36, -0.8 } }, -- (it pushes them both back)
+			Steps = {
+				{ At = 0.26, Shot = { Speed = 34, Range = 13, Radius = 1.4, Damage = 12, Knock = 15, KnockUp = 7, HitStun = 0.52, Look = "HeartBlast" } },
+			}, Cpu = { Near = 2, Far = 12 } },
 	},
 	TINK = {
 		Q = { Name = "PISTON PUNCH", Kind = "Charge", Text = "Hold it: the longer, the harder", Sound = "Piston", Cooldown = 5,
@@ -341,7 +346,7 @@ function Abilities.Build(name, slot, moves)
 			end
 		end
 		if step.Zone and step.Zone.Hit then
-			m.Reach = step.Zone.Ahead + step.Zone.Width
+			m.Reach = step.Zone.Foe or step.Zone.Ahead + step.Zone.Width
 		end
 	end
 	if a.Counter then

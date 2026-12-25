@@ -1831,6 +1831,7 @@ DUEL_SHARED = {
 	    Shot  = { Speed, Range, Radius, Up, Gravity, Ground, Eats, Burst, ...a Hit's numbers }. Up + Gravity = thrown in an
 	            arc; Eats = destroys this many enemy projectiles on its way; Burst = a Zone it leaves where it ends
 	    Zone  = { Ahead, Width, Height, Arm, Time, Hit or Slow, Once, Look }   a place on the floor (Width: each side)
+	            Foe = studs: under the nearest foe in front, if one is that near (else Ahead)
 	    Wall  = { Ahead, Width, Height, Time, Hp }   solid: stops bodies and enemy shots
 	    Blink = { To = "Behind" | "Above" | "Back", Range, Dist, Rise }   moves the body in an instant
 	  Pull = studs on a Hit: a clean one drags them to this far in front (never past the attacker, never away)
@@ -1989,16 +1990,20 @@ Abilities.List = {
 				{ At = 0.22, Wall = { Ahead = 3, Width = 0.6, Height = 6, Time = 2, Hp = 3, Look = "IceWall" } },
 			}, Cpu = { Near = 0, Far = 4, Threat = true } },
 	},
-	LIN = {
-		Q = { Name = "CHARM TOSS", Kind = "Shot", Text = "Eats one enemy projectile on its way", Sound = "Bell", Cooldown = 4,
-			Startup = 0.14, Active = 0.06, Recovery = 0.3,
+	SUMI = {
+		-- she points at them and pulls down: a porcelain hand as big as a house comes down where they stood
+		Q = { Name = "THE HAND", Kind = "Slam", Text = "A giant hand drops and squashes them flat", Sound = "Quake", Cooldown = 7,
+			Startup = 0.46, Active = 0.12, Recovery = 0.24,
 			Steps = {
-				{ At = 0.14, Shot = { Speed = 28, Range = 22, Radius = 1.1, Eats = 1, Damage = 10, Knock = 9, KnockUp = 5, HitStun = 0.5, Look = "Charm" } },
-			}, Cpu = { Near = 5, Far = 18 } },
-		E = { Name = "LOTUS PALM", Kind = "Counter", Text = "Catches a strike and answers with a palm", Sound = "Bell", Cooldown = 6,
-			Startup = 0.05, Active = 0.4, Recovery = 0.32, Show = { { 0, "block_hold" }, { 0.45, "special2", 3 } }, Cues = { { At = 0, Fx = "Lotus", Time = 0.42 } },
-			Counter = { 0.03, 0.45, { Damage = 15, Knock = 18, KnockUp = 10, HitStun = 0.7, Look = "PalmPink" } },
-			Steps = {}, Cpu = { Near = 0, Far = 4, Threat = true } },
+				{ At = 0.1, Zone = { Foe = 10, Ahead = 5, Width = 2.6, Height = 6, Arm = 0.36, Time = 0.14, Once = true, Look = "GiantHand",
+					Hit = { Damage = 14, Knock = 5, KnockUp = 0, HitStun = 0.72, Look = "HandPress" } } },
+			}, Cpu = { Near = 2, Far = 10 } },
+		-- ODETTE comes round in front of her, and the clockwork heart lets go of everything it has wound up
+		E = { Name = "HEART BLAST", Kind = "Shot", Text = "The doll fires a blast from her clockwork heart", Sound = "Rocket", Cooldown = 5,
+			Startup = 0.26, Active = 0.1, Recovery = 0.34, Drive = { { 0.26, 0.36, -0.8 } }, -- (it pushes them both back)
+			Steps = {
+				{ At = 0.26, Shot = { Speed = 34, Range = 13, Radius = 1.4, Damage = 12, Knock = 15, KnockUp = 7, HitStun = 0.52, Look = "HeartBlast" } },
+			}, Cpu = { Near = 2, Far = 12 } },
 	},
 	TINK = {
 		Q = { Name = "PISTON PUNCH", Kind = "Charge", Text = "Hold it: the longer, the harder", Sound = "Piston", Cooldown = 5,
@@ -2145,7 +2150,7 @@ function Abilities.Build(name, slot, moves)
 			end
 		end
 		if step.Zone and step.Zone.Hit then
-			m.Reach = step.Zone.Ahead + step.Zone.Width
+			m.Reach = step.Zone.Foe or step.Zone.Ahead + step.Zone.Width
 		end
 	end
 	if a.Counter then
@@ -2347,8 +2352,8 @@ A.Buttons = {
 	"Btn_RESETPOSITIONS", "Btn_RESUME", "Btn_REWARDS", "Btn_Reason", "Btn_ReduceFlash", "Btn_SAVE", "Btn_SEASON", "Btn_SELECT", "Btn_SEND", "Btn_SETTINGS", "Btn_SIDE", "Btn_SKIN", "Btn_SKIP", "Btn_START",
 	"Btn_SWAP", "Btn_SWAPFIGHTER", "Btn_SafeColors", "Btn_Sfx", "Btn_Shake", "Btn_Simple", "Btn_StillMenus", "Btn_TRAINING", "Btn_TRAININGDATA", "Btn_TUTORIAL", "Btn_Ui", "Btn_VSCPU", "Btn_Voice",
 	"Btn_WEAR", "Btn_WHO", "Btn_WORLD", "Btn_YES", "Card", "Chip_ALL", "Chip_BANNER", "Chip_BORDER", "Chip_BUNDLES", "Chip_COINS", "Chip_EMOTE", "Chip_EXCLUSIVE", "Chip_KO", "Chip_PASSES", "Chip_SKIN",
-	"Chip_SPARK", "Chip_TITLE", "Chip_TRAIL", "Chip_ULTFX", "Chip_VICTORY", "Confirm", "End_AUREL", "End_BRAKKA", "End_GANTO", "End_GRIMHOLD", "End_KAGE", "End_KODI", "End_LIN", "End_MARLO", "End_NYX",
-	"End_ODO", "End_PIP", "End_RIME", "End_SEIRYU", "End_TESSHIN", "End_TINK", "End_VESPER", "End_VOLT", "Face_", "Feedback", "Free", "Key_Ability", "Key_Block", "Key_Burst", "Key_Dodge", "Key_Down",
+	"Chip_SPARK", "Chip_TITLE", "Chip_TRAIL", "Chip_ULTFX", "Chip_VICTORY", "Confirm", "End_AUREL", "End_BRAKKA", "End_GANTO", "End_GRIMHOLD", "End_KAGE", "End_KODI", "End_MARLO", "End_NYX",
+	"End_ODO", "End_PIP", "End_RIME", "End_SEIRYU", "End_SUMI", "End_TESSHIN", "End_TINK", "End_VESPER", "End_VOLT", "Face_", "Feedback", "Free", "Key_Ability", "Key_Block", "Key_Burst", "Key_Dodge", "Key_Down",
 	"Key_Emote", "Key_Grab", "Key_Heavy", "Key_Interact", "Key_Jump", "Key_Left", "Key_Light", "Key_Pause", "Key_Right", "Key_Ultimate", "Key_Up", "Load", "Map_BloodmoonThrone", "Map_GreatForge",
 	"Map_LanternShrine", "Map_NeonRooftops", "Map_OldWood", "Map_PracticeHall", "Map_Random", "Map_ShatteredRealm", "Map_SunkenTemple", "Map_SunwingKeep", "Modal", "Move", "Opt_Boards", "Opt_Credits",
 	"Opt_Feedback", "Opt_Play", "Opt_Profile", "Opt_Progress", "Opt_Season", "Opt_Select", "Opt_Settings", "Opt_Shop", "Opt_Tutorial", "Other", "Premium", "RankUp", "Report", "Slot", "Swatch",
@@ -2605,7 +2610,7 @@ return Boxes
 	  Anim = "Embers" | "Shine" (a Banner that moves: CosmeticFx.Banner), Dye (Skin: named dyes instead of a hue turn),
 	  Swatch (Skin: its colour chip), Club = true (usable only while subscribed to the PIXEL CLASH CLUB), Season = "S1" (from that season) }
 	A Skin with an image id of 0 is not uploaded yet: not sold, not shown (DuelConfig.Products' rule for ids).
-	UltSheet (KODI, VOLT, LIN): the skin's copy of the fighter's ultimate-only sheet (<SkinId>_2.png); 0 = the
+	UltSheet (KODI, VOLT): the skin's copy of the fighter's ultimate-only sheet (<SkinId>_2.png); 0 = the
 	skin is still sold and shown, its ultimate uses stand-in poses from its own first sheet meanwhile.
 
 	IDS YOU CREATE ON THE CREATOR HUB (all 0 / "" here until then; a 0 product is never shown or prompted):
@@ -2679,7 +2684,7 @@ Cosmetics.Items = {
 	{ Id = "SkinMarlo", Kind = "Skin", Fighter = 7, Name = "MARLO: SODIUM NIGHTS", Price = 1000, Sheets = { 98802221281874 }, Recolor = { 170, 1.05, 1 }, Desc = "Under the orange street lamps." },
 	{ Id = "SkinNyx", Kind = "Skin", Fighter = 8, Name = "NYX: GREEN SIGNAL", Price = 1000, Sheets = { 96007657421089 }, Recolor = { -120, 1.1, 1 }, Desc = "Every light on the board says go." },
 	{ Id = "SkinRime", Kind = "Skin", Fighter = 9, Name = "RIME: BLOOD MOON", Price = 1000, Sheets = { 95388820603340 }, Recolor = { 150, 1.1, 0.9 }, Desc = "Ice that froze under a red sky." },
-	{ Id = "SkinLin", Kind = "Skin", Fighter = 10, Name = "LIN: PLUM BLOSSOM", Price = 1000, Sheets = { 112105636078334 }, UltSheet = 81129244207229, Recolor = { 170, 0.9, 1.05 }, Desc = "Charms tied for the spring festival." },
+	{ Id = "SkinLin", Kind = "Skin", Fighter = 10, Name = "SUMI: PLUM BLOSSOM", Price = 1000, Sheets = { 0, 0, 0, 0 }, Recolor = { 170, 0.9, 1.05 }, Desc = "A coat dyed for the spring festival." }, -- (was LIN's: the id stays, so whoever owns it keeps it)
 	{ Id = "SkinTink", Kind = "Skin", Fighter = 11, Name = "TINK: COBALT COIL", Price = 1000, Sheets = { 115833843406134 }, Recolor = { 180, 1, 1 }, Desc = "Painted in the workshop's spare blue." },
 	{ Id = "SkinAurel", Kind = "Skin", Fighter = 12, Name = "AUREL: VERDIGRIS", Price = 1000, Sheets = { 117548310103494 }, Recolor = { 150, 1, 1, 30, 0.2 }, Desc = "Bronze armour gone green with age." },
 	{ Id = "SkinPip", Kind = "Skin", Fighter = 13, Name = "PIP: MIDNIGHT INK", Price = 1000, Sheets = { 88440087120885 }, Recolor = { 200, 1, 0.9 }, Desc = "Read by lantern after lights out." },
@@ -3163,6 +3168,7 @@ DuelConfig.Art = {
 		[6] = { Id = 111123654756949 }, -- pictures_06.png
 		[8] = { Id = 75588954933303 }, -- pictures_08.png
 		[9] = { Id = 121998534773551 }, -- pictures_09.png
+		[10] = { Id = 0 }, -- pictures_10.png (0 = not uploaded yet)
 		[11] = { Id = 101887150096744 }, -- pictures_11.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 		[13] = { Id = 131245076898404 }, -- pictures_13.png
@@ -3193,7 +3199,8 @@ DuelConfig.Art = {
 		[8] = { Sheets = { 85091594022058 }, New = { 131116822906916, 138300178477309, 106386154043752, 72042929718304, 97205549335236 } }, -- fighter_08_1.png; New: fighter_08_new_1.png ...
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
 		[9] = { Sheets = { 138261259817625 }, New = { 129109050431493, 134600205593070, 81859470304248, 82186424645149 } }, -- fighter_09_1.png; New: fighter_09_new_1.png to _4
-		[10] = { Sheets = { 116575304696422, 119046454614669 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames)
+		-- slot 10 is SUMI (C208), not uploaded yet: the oldest art of the slot shows until all four are in (LIN's uploads are kept in Reserve).
+		[10] = { Sheets = { 0, 0, 0, 0 } }, -- fighter_10_1.png to fighter_10_4.png
 		[11] = { Sheets = { 116809687355873 }, New = { 82800361296552, 131706571218029, 91638518674375, 99078307379646 } }, -- fighter_11_1.png; New: fighter_11_new_1.png to _4
 		[12] = { Sheets = { 115538975421698 }, New = { 79191477339254, 76956605115838, 131457858792304 } }, -- fighter_12_1.png; New: fighter_12_new_1.png to _3
 		[13] = { Sheets = { 108785176330268 }, New = { 77139972870281, 108399244852472, 76337154151763 } }, -- fighter_13_1.png; New: fighter_13_new_1.png to _3
@@ -3368,7 +3375,7 @@ DuelConfig.Grabs = {
 	MARLO = { Hold = { 1.8, 0 }, Lift = { -1.6, 1.6 }, Release = 0.28, Knock = 16, Up = 14, Back = true, Look = "Toss" },
 	NYX = { Hold = { 2, 0 }, Lift = { 2.2, 0.8 }, Release = 0.3, Knock = 20, Up = 12, Look = "Shock" },
 	RIME = { Hold = { 2, 0 }, Lift = { 2, 0 }, Release = 0.46, Knock = 20, Up = 10, Look = "Shatter" },
-	LIN = { Hold = { 1.8, 0 }, Lift = { -1.8, 1.4 }, Release = 0.32, Knock = 14, Up = 18, Back = true, Look = "Palm" },
+	SUMI = { Hold = { 1.8, 0 }, Lift = { 1.6, 0.8 }, Release = 0.36, Knock = 16, Up = 12, Look = "Slam" },
 	TINK = { Hold = { 1.8, 0 }, Lift = { 1.8, 0.4 }, Release = 0.4, Knock = 6, Up = 34, Look = "Piston" },
 	AUREL = { Hold = { 1.9, 0 }, Lift = { 2.2, 1.2 }, Release = 0.34, Knock = 20, Up = 12, Look = "Cut" },
 	PIP = { Hold = { 1.8, 0 }, Lift = { 2.4, 0.6 }, Release = 0.26, Knock = 18, Up = 12, Look = "Ink" },
@@ -3467,7 +3474,7 @@ DuelConfig.Roster = {
 		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on GRIMHOLD, who broke the temple gate twenty years ago." },
 	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Accent = rgb(120, 170, 70),
 		Kit = { Ult = "WORLDROOT" },
-		Lore = "Keeper of the Verdant Ruins, the temple the forest swallowed behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
+		Lore = "Keeper of the Verdant Ruins, the temple the forest swallowed behind the shrine. Loggers are coming, and he means to wish the forest out of every map. SUMI cuts wood for her dolls only where he shows her; BRAKKA's family cut his trees for three generations." },
 	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Accent = rgb(236, 112, 40),
 		Kit = { Ult = "HEIRLOOM" },
 		Lore = "Fights with the cleaver his grandmother carried to the last tournament. She lost in the final to someone in a silver robe. He thinks it was SEIRYU. SEIRYU will not say." },
@@ -3485,9 +3492,11 @@ DuelConfig.Roster = {
 	{ Name = "RIME", Title = "Frost Blade", HoldPose = true, Style = "Ice sword", Accent = rgb(120, 188, 236),
 		Kit = { Ult = "WHITE SILENCE" },
 		Lore = "Guards the frozen road to the shrine with a sword of ice that never melts. Every fighter here walked past RIME except KAGE, so RIME came down to find out how, and to keep KODI off the glacier." },
-	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Accent = rgb(80, 180, 120),
-		Kit = { Ult = "RINGING BELLS" },
-		Lore = "Her charms ring before trouble arrives, and this year they have not stopped. She came to find what is coming. ODO is her oldest friend; TESSHIN's sword makes her bells go silent, which frightens her more." },
+	-- slot 10: SUMI since C208. LIN left the roster; everything of hers waits in DuelConfig.Reserve, and
+	-- Progression.Renamed carries saved LIN progress to SUMI.
+	{ Name = "SUMI", Title = "Red Puppeteer", Style = "Palms, kicks and a doll", Accent = rgb(206, 44, 62),
+		Kit = { Ult = "ODETTE AWAKENS" },
+		Lore = "The last of a family of doll makers. ODETTE, porcelain with a clockwork heart, was her grandmother's finest, and has not been wound in forty years. She moves anyway. SUMI wants the wish to ask her why." },
 	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Accent = rgb(200, 130, 60),
 		Kit = { Ult = "SCRAP TITAN" },
 		Lore = "Built VOLT's visor and both of his own gauntlets. Entered to show his inventions to the world, and maybe sell a few. He feels guilty about whatever that visor is doing now." },
@@ -3520,7 +3529,7 @@ for _, r in ipairs(DuelConfig.Roster) do
 end
 -- ULTIMATE looks: each fighter's cinematic uses one of the Fx patterns (Claws = raking claws, Bolt = lightning,
 -- Palm = a wall of palm rings, Leaf = whirling leaves, Cleave = huge slash arcs, Scroll = sutra glyph rain,
--- Lantern = lantern-light rays, Glitch = signal static, Frost = ice crystals, Bell = ringing shockwaves,
+-- Lantern = lantern-light rays, Glitch = signal static, Frost = ice crystals, Heart = clockwork hearts,
 -- Gear = spinning cogs, Dawn = a sunrise burst, Ink = ink splashes, Quake = cracking ground, Iai = one cut
 -- across the screen, Shadow = night closing in, Cards = a storm of knives) and two colours of their own.
 local ULT = {
@@ -3533,7 +3542,7 @@ local ULT = {
 	MARLO = { "Lantern", rgb(255, 200, 90), rgb(90, 150, 240) },
 	NYX = { "Glitch", rgb(170, 100, 255), rgb(90, 255, 220) },
 	RIME = { "Frost", rgb(220, 245, 255), rgb(120, 188, 236) }, -- ice crystals closing in
-	LIN = { "Bell", rgb(120, 230, 160), rgb(255, 230, 140) },
+	SUMI = { "Heart", rgb(226, 48, 66), rgb(255, 214, 110) },
 	TINK = { "Gear", rgb(230, 150, 70), rgb(255, 230, 120) },
 	AUREL = { "Dawn", rgb(255, 230, 120), rgb(255, 160, 60) },
 	PIP = { "Ink", rgb(40, 30, 60), rgb(230, 190, 110) },
@@ -3628,10 +3637,14 @@ DuelConfig.Ultimates = {
 		Steps = {
 			{ At = 0.6, Shot = { Speed = 30, Range = 14, Radius = 1.1, Damage = 22, Knock = 0, HitStun = 0.7, Freeze = 0.7, Last = true, Look = "IceWave" } },
 		} },
-	LIN = { Startup = 0.4, Active = 1.0, Recovery = 0.6,
+	-- she lets go of the thread and the doll lands behind them as big as she is (client/Partner.lua): a palm, a kick and
+	-- an axe kick, each from both sides at the same moment. Then ODETTE is small again, in her hands
+	SUMI = { Startup = 0.5, Active = 1.24, Recovery = 0.6, Drive = { { 0.36, 0.5, 4.5 }, { 0.68, 0.78, 0.6 }, { 1.2, 1.42, 0.8 } }, Stop = 1.8,
+		Cues = { { At = 0.24, Fx = "HeartGlow", Time = 0.1, Ahead = 1.4 } },
 		Steps = {
-			{ At = 0.5, Shot = { Speed = 36, Range = 10, Radius = 1, Damage = 8, Knock = 0, HitStun = 0.75, Pull = 2.4, Look = "Charm" } },
-			{ At = 1.0, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 22, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "Bell" } },
+			{ At = 0.5, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 8, Knock = 1, HitStun = 0.5, Look = "TwinPalm" } },
+			{ At = 0.78, Hit = { Reach = 4.4, Height = 5, Damage = 8, Knock = 1, HitStun = 0.8, Look = "TwinKick" } },
+			{ At = 1.42, Window = 0.1, Hit = { Reach = 4.6, Height = 5, Damage = 18, Knock = 16, KnockUp = 14, HitStun = 0.8, Final = true, Look = "TwinFall" } },
 		} },
 	-- scrap flies in and locks onto his arm as one giant gauntlet: a swing across, then the smash from above
 	TINK = { Startup = 0.55, Active = 0.8, Recovery = 0.65, Drive = { { 0.5, 0.64, 1.5 }, { 0.95, 1.08, 1 } },
@@ -3735,7 +3748,7 @@ DuelConfig.UltCine = {
 		MARLO = { Look = "Flame", Beats = { 0.05, 0.3, 0.52, 0.71, 0.87, 1.0 } }, -- a fire catching: each blow sooner than the last
 		NYX = { Look = "Blast", Beats = { 0.05, 0.15, 0.25, 0.6, 0.7, 0.8, 1.05 } }, -- stutters like a bad signal
 		RIME = { Look = "IceWave", Beats = { 0.1, 0.35, 0.6, 0.85, 1.1 } }, -- even, cold cuts
-		LIN = { Look = "Charm", Beats = { 0.1, 0.4, 0.7, 0.85, 1.0 } }, -- bells that quicken
+		SUMI = { Look = "TwinPalm", Beats = { 0.1, 0.5 }, Wind = 0.9 }, -- palms, kicks, then both leap and come down together
 		TINK = { Look = "Titan", Beats = { 0.1, 0.4, 0.7, 1.05 } }, -- four giant blows, left and right
 		AUREL = { Look = "DawnCut", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- four measured strokes on the wing
 		PIP = { Look = "Ink", Beats = { 0.05, 0.25, 0.4, 0.7, 0.8, 0.9, 1.0 } }, -- scribbles faster and faster
@@ -3760,7 +3773,7 @@ local STATS = { -- Power, Speed, Defence, Technique, Difficulty
 	KODI = { 4, 3, 3, 2, "Medium" }, VOLT = { 3, 3, 3, 3, "Easy" }, GANTO = { 4, 2, 4, 2, "Easy" },
 	ODO = { 2, 3, 3, 4, "Hard" }, BRAKKA = { 5, 2, 3, 2, "Medium" }, SEIRYU = { 3, 3, 3, 3, "Hard" },
 	MARLO = { 3, 4, 2, 3, "Easy" }, NYX = { 2, 4, 2, 4, "Hard" }, RIME = { 3, 4, 2, 3, "Medium" },
-	LIN = { 2, 3, 3, 4, "Medium" }, TINK = { 4, 2, 3, 3, "Medium" }, AUREL = { 4, 3, 3, 2, "Easy" },
+	SUMI = { 3, 3, 2, 4, "Medium" }, TINK = { 4, 2, 3, 3, "Medium" }, AUREL = { 4, 3, 3, 2, "Easy" },
 	PIP = { 2, 5, 2, 3, "Hard" }, GRIMHOLD = { 5, 1, 4, 2, "Medium" }, TESSHIN = { 4, 3, 2, 3, "Hard" },
 	KAGE = { 3, 5, 1, 3, "Hard" }, VESPER = { 3, 3, 2, 4, "Medium" },
 }
@@ -3784,7 +3797,7 @@ function DuelConfig.StatMul(fighterId, stat)
 end
 -- BALANCE TRIM: damage dealt, on top of the stats, found with tools/duel_balance.py (CPU against CPU: docs/BALANCE.md)
 -- so nobody wins far more or less than half. Change a number, run the tool again. 1 = untouched
-DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 1.12, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 0.97, AUREL = 1.1, PIP = 1.09, GRIMHOLD = 0.92, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
+DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 1.12, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, SUMI = 1, TINK = 0.97, AUREL = 1.1, PIP = 1.09, GRIMHOLD = 0.92, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -4189,10 +4202,9 @@ DuelConfig.Entrances = {
 		{ Anim = "block_hold", Dur = 0.4 },
 		{ Anim = "idleA", Dur = 0.4 },
 	} },
-	LIN = { Say = "Floats down softly", Steps = {
-		{ Anim = "fall", Dur = 1.1, From = { Y = 9, A = 0.6 }, To = { Y = 0, A = 0 }, Ease = "Out", Rate = 0.4 },
-		{ Anim = "land", Dur = 0.3, Rate = 0.8 },
-		{ Anim = "special2", Dur = 0.55 },
+	SUMI = { Say = "Bows, and the doll bows with her", Steps = {
+		{ Anim = "walkA", Dur = 0.9, From = { X = 7 }, To = { X = 0 }, Rate = 0.8, Ease = "Linear" },
+		{ Anim = "victory", Dur = 0.8 },
 	} },
 	TINK = { Say = "Bounces in, three hops", Steps = {
 		{ Anim = "rise", Dur = 0.32, From = { X = 12 }, To = { X = 7 }, Arc = 3.2, Ease = "Linear" },
@@ -4367,6 +4379,47 @@ DuelConfig.Achievements = {
 -- (HAYATE's art: assets/duels/source/sheets/09_hayate.webp and assets/duels/source/v2/09_hayate/; his arcade
 -- ending is kept here too: move it back into Endings.lua.)
 DuelConfig.Reserve = {
+	LIN = {
+		Entry = { Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Accent = rgb(80, 180, 120),
+			Kit = { Ult = "RINGING BELLS" },
+			Lore = "Her charms ring before trouble arrives, and this year they have not stopped. She came to find what is coming. ODO is her oldest friend; TESSHIN's sword makes her bells go silent, which frightens her more." },
+		Ult = { "Bell", rgb(120, 230, 160), rgb(255, 230, 140) },
+		Stats = { 2, 3, 3, 4, "Medium" }, Trim = 1.02,
+		Sheets = { 116575304696422, 119046454614669 }, -- her uploaded fighter_10_1.png and _2 (the pictures: assets/duels/source/v2/10_lin/)
+		Skin = { Name = "LIN: PLUM BLOSSOM", Sheets = { 112105636078334 }, UltSheet = 81129244207229, Recolor = { 170, 0.9, 1.05 }, Desc = "Charms tied for the spring festival." },
+		Grab = { Hold = { 1.8, 0 }, Lift = { -1.8, 1.4 }, Release = 0.32, Knock = 14, Up = 18, Back = true, Look = "Palm" },
+		Fx = { Trail = "Charm", Mote = { rgb(246, 132, 178), 2, 5 } },
+		Abilities = {
+			Q = { Name = "CHARM TOSS", Kind = "Shot", Text = "Eats one enemy projectile on its way", Sound = "Bell", Cooldown = 4,
+				Startup = 0.14, Active = 0.06, Recovery = 0.3,
+				Steps = {
+					{ At = 0.14, Shot = { Speed = 28, Range = 22, Radius = 1.1, Eats = 1, Damage = 10, Knock = 9, KnockUp = 5, HitStun = 0.5, Look = "Charm" } },
+				}, Cpu = { Near = 5, Far = 18 } },
+			E = { Name = "LOTUS PALM", Kind = "Counter", Text = "Catches a strike and answers with a palm", Sound = "Bell", Cooldown = 6,
+				Startup = 0.05, Active = 0.4, Recovery = 0.32, Show = { { 0, "block_hold" }, { 0.45, "special2", 3 } }, Cues = { { At = 0, Fx = "Lotus", Time = 0.42 } },
+				Counter = { 0.03, 0.45, { Damage = 15, Knock = 18, KnockUp = 10, HitStun = 0.7, Look = "PalmPink" } },
+				Steps = {}, Cpu = { Near = 0, Far = 4, Threat = true } },
+		},
+		Ultimate = { Startup = 0.4, Active = 1.0, Recovery = 0.6,
+			Steps = {
+				{ At = 0.5, Shot = { Speed = 36, Range = 10, Radius = 1, Damage = 8, Knock = 0, HitStun = 0.75, Pull = 2.4, Look = "Charm" } },
+				{ At = 1.0, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 22, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "Bell" } },
+			} },
+		Cine = { Look = "Charm", Beats = { 0.1, 0.4, 0.7, 0.85, 1.0 } },
+		Entrance = { Say = "Floats down softly", Steps = {
+			{ Anim = "fall", Dur = 1.1, From = { Y = 9, A = 0.6 }, To = { Y = 0, A = 0 }, Ease = "Out", Rate = 0.4 },
+			{ Anim = "land", Dur = 0.3, Rate = 0.8 },
+			{ Anim = "special2", Dur = 0.55 },
+		} },
+		Rivals = { { "ODO", "LIN", "OLD FRIENDS, ONE WISH.", "FORGIVE ME, LIN. THE TREES CANNOT WAIT.", "GO HOME AND REST, ODO. I WILL KEEP WATCH." },
+			{ "TESSHIN", "LIN", "THE SWORD THAT SILENCES BELLS.", "YOUR BELLS ARE RIGHT TO BE AFRAID.", "LISTEN. THEY ARE RINGING AGAIN." } },
+		Quotes = { "THE BELLS RANG FOR YOU. I AM SORRY.", "TAKE A CHARM. YOU NEED ONE.", "SOMETHING WORSE IS COMING. REST NOW." },
+		Ending = { Title = "THE QUIET BELLS", Lines = {
+			"Lin finally learns what the charms were warning her about: the wish itself.",
+			"She seals the Lantern with a talisman of her own making and gives the key to Odo.",
+			"Her bells are quiet now. Near Tesshin, they have started to ring softly, as if to say hello.",
+		} },
+	},
 	HAYATE = {
 		Entry = { Name = "HAYATE", Title = "Glaive of the Pass", Style = "Polearm", Accent = rgb(200, 200, 210),
 		Kit = { Ult = "NO ONE PASSES" }, -- (his abilities were PASS THRUST and GLAIVE LIFT: write both in Abilities.lua if he returns)
@@ -5636,47 +5689,73 @@ return {
 				{ [0] = { 28, 0, 87, 118 }, [1] = { 40, 6, 86, 121 }, [2] = { 40, 4, 89, 121 }, [3] = { 32, 12, 94, 121 }, [4] = { 47, 7, 96, 121 }, [5] = { 31, 0, 89, 121 }, [6] = { 18, 2, 78, 121 }, [7] = { 26, 11, 87, 121 }, [8] = { 40, 5, 89, 121 }, [9] = { 39, 8, 93, 121 }, [10] = { 40, 0, 92, 121 }, [11] = { 40, 6, 89, 121 }, [12] = { 34, 12, 90, 121 }, [13] = { 37, 11, 89, 121 }, [14] = { 35, 6, 85, 121 }, [15] = { 36, 6, 85, 121 }, [16] = { 36, 6, 86, 121 } },
 			},
 		},
-		[10] = { -- 10_lin
-			Sheets = 1, Extra = 2, -- fighter_10_2.png: frames drawn only for the ultimate
+		[10] = { -- 10_sumi
+			Sheets = 4,
 			Scale = 1, -- always whole pixels
-			Stride = 90, -- pixels one walk cycle covers (Locomotion: feet that do not slide)
-			Head = { X = 42, Y = 10, Size = 43 },
+			Stride = 78, -- pixels one walk cycle covers (Locomotion: feet that do not slide)
+			Head = { X = 44, Y = 6, Size = 44 },
 			Anims = {
-				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
-				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
-				walkbackA = { Loop = true, Frames = { { 1, 13 }, { 1, 12 }, { 1, 11 }, { 1, 10 }, { 1, 9 }, { 1, 8 }, { 1, 7 }, { 1, 6 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 }, Events = { [1] = { "step" }, [5] = { "step" } } },
-				jump_start = { Loop = false, Frames = { { 1, 14 }, { 1, 15 } }, Durations = { 0.0625, 0.0625 } },
-				rise = { Loop = false, Frames = { { 1, 16 }, { 1, 17 } }, Durations = { 0.1, 0.1 } },
-				fall = { Loop = true, Frames = { { 1, 18 }, { 1, 19 } }, Durations = { 0.125, 0.125 } },
-				land = { Loop = false, Frames = { { 1, 20 }, { 1, 21 } }, Durations = { 0.0625, 0.0625 } },
-				crouch_idle = { Loop = true, Frames = { { 1, 14 } }, Durations = { 0.1667 } },
-				dodge_forward = { Loop = false, Frames = { { 1, 22 }, { 1, 23 }, { 1, 24 }, { 1, 25 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
-				dodge_back = { Loop = false, Frames = { { 1, 25 }, { 1, 24 }, { 1, 23 }, { 1, 22 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
-				J1 = { Loop = false, Impact = 2, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.04, 0.05, 0.07, 0.07 }, Hit = { 59, 33, 128, 86 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
-				J2 = { Loop = false, Impact = 3, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.05, 0.05, 0.05, 0.08, 0.08, 0.07 }, Hit = { 59, 33, 128, 86 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				J3 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.07, 0.07, 0.05, 0.09, 0.09, 0.08, 0.08 }, Hit = { 59, 33, 128, 86 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				Air = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 63, 63, 111, 102 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				Air2 = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 63, 63, 111, 102 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				Launch = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 59, 33, 128, 86 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 63, 63, 111, 102 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 59, 33, 128, 86 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 59, 33, 128, 86 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 26 } }, Durations = { 0.4 } },
-				ult_loop = { Loop = false, Impact = 4, Frames = { { 1, 27 }, { 1, 28 }, { 2, 0 }, { 2, 1 } }, Durations = { 0.1, 0.3, 0.2, 0.4 }, Hit = { 61, 33, 116, 76 }, Stand = { [3] = { 1, 30 }, [4] = { 1, 25 } }, Events = { [2] = { "hit" }, [4] = { "hit" } } },
-				ult_end = { Loop = false, Frames = { { 2, 2 } }, Durations = { 0.6 }, Stand = { [1] = { 1, 29 } } },
-				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
-				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
-				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
-				hurt_heavy = { Loop = false, Frames = { { 1, 40 }, { 1, 41 }, { 1, 42 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
-				hurt_air = { Loop = false, Frames = { { 1, 40 }, { 1, 41 }, { 1, 42 } }, Durations = { 0.1, 0.1, 0.1 } },
-				knockdown = { Loop = false, Frames = { { 1, 43 }, { 1, 44 }, { 1, 45 }, { 1, 46 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
-				getup = { Loop = false, Frames = { { 1, 46 }, { 1, 45 }, { 1, 44 }, { 1, 43 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
-				victory = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
-				defeat = { Loop = false, Frames = { { 1, 47 }, { 1, 48 }, { 1, 49 }, { 1, 50 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
+				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 }, { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 }, { 1, 14 }, { 1, 15 }, { 1, 16 }, { 1, 17 }, { 1, 18 }, { 1, 19 }, { 1, 20 }, { 1, 21 }, { 1, 22 }, { 1, 23 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
+				walkA = { Loop = true, Frames = { { 1, 24 }, { 1, 25 }, { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [4] = { "step" } } },
+				walkbackA = { Loop = true, Frames = { { 1, 29 }, { 1, 28 }, { 1, 27 }, { 1, 26 }, { 1, 25 }, { 1, 24 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 }, Events = { [1] = { "step" }, [4] = { "step" } } },
+				jump_start = { Loop = false, Frames = { { 1, 30 }, { 1, 31 } }, Durations = { 0.0625, 0.0625 } },
+				rise = { Loop = false, Frames = { { 1, 32 } }, Durations = { 0.1 } },
+				fall = { Loop = true, Frames = { { 1, 33 } }, Durations = { 0.125 } },
+				land = { Loop = false, Frames = { { 1, 31 }, { 1, 30 } }, Durations = { 0.0625, 0.0625 } },
+				crouch_idle = { Loop = true, Frames = { { 1, 31 } }, Durations = { 0.1667 } },
+				dodge_forward = { Loop = false, Frames = { { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
+				dodge_back = { Loop = false, Frames = { { 1, 31 }, { 1, 38 }, { 1, 32 }, { 1, 31 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
+				J1 = { Loop = false, Impact = 3, Frames = { { 1, 39 }, { 1, 40 }, { 1, 41 }, { 1, 42 }, { 1, 43 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 60, 25, 116, 72 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				J2 = { Loop = false, Impact = 3, Frames = { { 1, 44 }, { 1, 45 }, { 1, 46 }, { 1, 47 }, { 1, 48 }, { 1, 49 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 62, 31, 107, 70 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				J3 = { Loop = false, Impact = 4, Frames = { { 1, 50 }, { 1, 51 }, { 1, 52 }, { 1, 53 }, { 1, 54 }, { 1, 55 }, { 1, 56 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 64, 17, 125, 107 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				Air = { Loop = false, Impact = 3, Frames = { { 1, 32 }, { 1, 38 }, { 1, 57 }, { 1, 58 }, { 1, 33 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 71, 26, 115, 121 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				Air2 = { Loop = false, Impact = 3, Frames = { { 1, 32 }, { 1, 38 }, { 1, 57 }, { 1, 58 }, { 1, 33 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 71, 26, 115, 121 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				Launch = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 59 }, { 1, 60 }, { 1, 61 }, { 1, 62 }, { 1, 63 }, { 2, 0 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 58, 10, 113, 109 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				Spike = { Loop = false, Impact = 4, Frames = { { 2, 1 }, { 2, 2 }, { 2, 3 }, { 2, 4 }, { 2, 5 }, { 2, 6 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 70, 63, 126, 85 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				special1 = { Loop = false, Impact = 6, Frames = { { 2, 7 }, { 2, 8 }, { 2, 9 }, { 2, 10 }, { 2, 11 }, { 2, 12 }, { 2, 13 }, { 2, 14 } }, Durations = { 0.03, 0.06, 0.08, 0.17, 0.12, 0.14, 0.12, 0.1 }, Hit = { 60, 38, 107, 59 }, Timed = true, Events = { [6] = { "hit" } } },
+				special2 = { Loop = false, Impact = 5, Frames = { { 2, 15 }, { 2, 16 }, { 2, 17 }, { 2, 18 }, { 2, 19 }, { 2, 20 }, { 2, 21 }, { 2, 22 } }, Durations = { 0.03, 0.05, 0.07, 0.11, 0.14, 0.12, 0.1, 0.08 }, Hit = { 75, 42, 127, 85 }, Timed = true, Events = { [5] = { "hit" } } },
+				ult_start = { Loop = false, Frames = { { 2, 23 }, { 2, 24 }, { 2, 25 }, { 2, 26 }, { 2, 27 }, { 2, 28 } }, Durations = { 0.07, 0.09, 0.07, 0.09, 0.1, 0.08 } },
+				ult_loop = { Loop = false, Impact = 7, Frames = { { 2, 29 }, { 2, 30 }, { 2, 31 }, { 2, 32 }, { 2, 33 }, { 2, 34 }, { 2, 35 }, { 2, 36 } }, Durations = { 0.16, 0.12, 0.16, 0.18, 0.14, 0.16, 0.24, 0.08 }, Hit = { 76, 45, 126, 73 }, Events = { [1] = { "hit" }, [3] = { "hit" }, [7] = { "hit" } } },
+				ult_end = { Loop = false, Impact = 2, Frames = { { 2, 37 }, { 2, 38 }, { 2, 39 }, { 2, 40 }, { 2, 41 }, { 2, 42 } }, Durations = { 0.08, 0.1, 0.12, 0.14, 0.1, 0.06 }, Hit = { 64, 24, 102, 74 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				block_hold = { Loop = true, Frames = { { 2, 43 }, { 2, 44 }, { 2, 45 } }, Durations = { 0.125, 0.125, 0.125 } },
+				block_hit = { Loop = false, Frames = { { 2, 45 }, { 2, 44 } }, Durations = { 0.0714, 0.0714 } },
+				hurt_light = { Loop = false, Frames = { { 2, 46 }, { 1, 39 } }, Durations = { 0.0833, 0.0833 } },
+				hurt_heavy = { Loop = false, Frames = { { 2, 46 }, { 2, 47 }, { 2, 48 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
+				hurt_air = { Loop = false, Frames = { { 2, 49 }, { 2, 50 }, { 2, 51 }, { 2, 52 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				knockdown = { Loop = false, Frames = { { 2, 46 }, { 2, 53 }, { 2, 54 }, { 2, 55 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				getup = { Loop = false, Frames = { { 2, 55 }, { 2, 56 }, { 2, 57 }, { 2, 58 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				victory = { Loop = false, Frames = { { 2, 59 }, { 2, 60 }, { 2, 61 }, { 2, 62 }, { 2, 63 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125 } },
+				defeat = { Loop = false, Frames = { { 3, 0 }, { 3, 1 }, { 2, 54 }, { 2, 55 } }, Durations = { 0.3, 0.3, 0.14, 0.3 } },
+				run = { Loop = true, Frames = { { 3, 2 }, { 3, 3 }, { 3, 4 }, { 3, 5 }, { 3, 6 }, { 3, 7 }, { 3, 8 }, { 3, 9 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [1] = { "step" }, [5] = { "step" } } },
+				run_stop = { Loop = false, Frames = { { 3, 10 }, { 1, 39 } }, Durations = { 0.0714, 0.0714 } },
+				turn = { Loop = false, Frames = { { 3, 11 }, { 3, 12 } }, Durations = { 0.0714, 0.0714 } },
+				crouch_down = { Loop = false, Frames = { { 1, 30 }, { 1, 31 } }, Durations = { 0.03, 0.04 } },
+				apex = { Loop = false, Frames = { { 1, 38 } }, Durations = { 0.1 } },
+				crouch_light = { Loop = false, Impact = 3, Frames = { { 1, 31 }, { 3, 13 }, { 3, 14 }, { 3, 15 }, { 1, 31 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 55, 42, 111, 119 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				sweep = { Loop = false, Impact = 3, Frames = { { 3, 16 }, { 3, 17 }, { 3, 18 }, { 3, 19 }, { 1, 31 }, { 3, 20 }, { 3, 21 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 55, 51, 124, 121 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				thrown = { Loop = false, Frames = { { 3, 22 }, { 3, 23 }, { 3, 24 }, { 2, 53 }, { 2, 54 }, { 2, 55 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
+				hurt_low = { Loop = false, Frames = { { 3, 25 }, { 3, 26 }, { 3, 27 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
+				intro = { Loop = false, Frames = { { 3, 28 }, { 3, 29 }, { 3, 30 }, { 3, 31 }, { 3, 32 }, { 3, 33 }, { 3, 34 }, { 3, 35 } }, Durations = { 0.26, 0.2, 0.28, 0.24, 0.3, 0.34, 0.2, 0.14 } },
+				taunt = { Loop = false, Frames = { { 3, 36 }, { 3, 37 }, { 3, 38 }, { 3, 39 } }, Durations = { 0.3, 0.35, 0.6, 0.2 } },
+				timeover = { Loop = false, Frames = { { 3, 40 }, { 3, 41 }, { 3, 42 }, { 3, 43 } }, Durations = { 0.45, 0.4, 0.4, 0.5 } },
+				grab_start = { Loop = false, Frames = { { 3, 44 } }, Durations = { 0.0417 } },
+				grab_miss = { Loop = false, Frames = { { 3, 44 }, { 3, 45 }, { 3, 46 }, { 3, 47 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				grab_connect = { Loop = false, Frames = { { 3, 48 }, { 3, 49 } }, Durations = { 0.05, 0.1 } },
+				grab_throw = { Loop = false, Impact = 6, Frames = { { 3, 48 }, { 3, 49 }, { 3, 50 }, { 3, 51 }, { 3, 52 }, { 3, 53 }, { 3, 54 }, { 3, 55 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 64, 43, 110, 121 }, Events = { [5] = { "swing", "trail_on" }, [6] = { "hit" }, [7] = { "trail_off" } } },
+				grabbed = { Loop = true, Frames = { { 3, 56 }, { 3, 57 }, { 3, 58 } }, Durations = { 0.05, 0.05, 0.05 } },
+				crouch_block = { Loop = true, Frames = { { 1, 31 }, { 1, 31 } }, Durations = { 0.125, 0.125 } },
+				heavy = { Loop = false, Impact = 5, Frames = { { 3, 59 }, { 3, 60 }, { 3, 61 }, { 3, 62 }, { 3, 63 }, { 4, 0 }, { 4, 1 }, { 4, 2 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 73, 54, 127, 71 }, Events = { [4] = { "swing", "trail_on" }, [5] = { "hit" }, [6] = { "trail_off" } } },
+				dash_attack = { Loop = false, Impact = 3, Frames = { { 4, 3 }, { 4, 4 }, { 4, 5 }, { 4, 6 }, { 3, 10 }, { 4, 7 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625, 0.0625, 0.0625 }, Hit = { 38, 18, 124, 120 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				knockback = { Loop = false, Frames = { { 2, 46 }, { 4, 8 }, { 2, 47 }, { 2, 48 } }, Durations = { 0.08, 0.14, 0.14, 0.11 } },
+				downed = { Loop = false, Frames = { { 2, 53 }, { 2, 54 }, { 2, 55 } }, Durations = { 0.1, 0.16, 0.2 } },
+				partner = { Loop = false, Frames = { { 4, 9 }, { 4, 10 }, { 4, 11 }, { 4, 12 }, { 4, 13 }, { 4, 14 }, { 4, 15 }, { 4, 16 } }, Durations = { 0.16, 0.12, 0.16, 0.18, 0.14, 0.16, 0.24, 0.08 } },
+				giant_hand = { Loop = false, Impact = 4, Frames = { { 4, 17 }, { 4, 18 }, { 4, 19 }, { 4, 20 }, { 4, 21 }, { 4, 22 } }, Durations = { 0.1, 0.12, 0.14, 0.16, 0.12, 0.14 }, Hit = { 64, 79, 125, 119 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 			},
 			Hurt = {
-				{ [0] = { 36, 12, 89, 121 }, [1] = { 36, 12, 89, 121 }, [2] = { 36, 12, 89, 121 }, [3] = { 36, 12, 89, 121 }, [4] = { 36, 12, 89, 121 }, [5] = { 36, 12, 90, 121 }, [6] = { 36, 10, 86, 121 }, [7] = { 36, 10, 86, 121 }, [8] = { 37, 11, 87, 121 }, [9] = { 36, 12, 89, 121 }, [10] = { 37, 10, 88, 121 }, [11] = { 37, 11, 87, 121 }, [12] = { 36, 12, 87, 121 }, [13] = { 37, 10, 87, 121 }, [14] = { 40, 19, 91, 121 }, [15] = { 35, 12, 89, 121 }, [16] = { 40, 10, 90, 122 }, [17] = { 39, 3, 88, 112 }, [18] = { 39, 10, 91, 119 }, [19] = { 40, 18, 92, 120 }, [20] = { 38, 29, 100, 121 }, [21] = { 36, 12, 89, 121 }, [22] = { 34, 25, 105, 121 }, [23] = { 25, 20, 88, 117 }, [24] = { 20, 20, 84, 121 }, [25] = { 28, 20, 86, 121 }, [26] = { 31, 16, 94, 121 }, [27] = { 27, 18, 92, 121 }, [28] = { 36, 14, 92, 121 }, [29] = { 36, 13, 89, 121 }, [30] = { 36, 15, 90, 121 }, [31] = { 36, 15, 90, 121 }, [32] = { 35, 10, 83, 121 }, [33] = { 34, 10, 82, 121 }, [34] = { 33, 10, 81, 121 }, [35] = { 35, 10, 86, 121 }, [36] = { 35, 10, 85, 121 }, [37] = { 33, 10, 85, 121 }, [38] = { 35, 12, 89, 121 }, [39] = { 35, 13, 89, 121 }, [40] = { 29, 11, 89, 121 }, [41] = { 25, 11, 94, 121 }, [42] = { 26, 11, 92, 121 }, [43] = { 19, 16, 94, 118 }, [44] = { 18, 34, 95, 122 }, [45] = { 20, 36, 95, 123 }, [46] = { 39, 30, 96, 121 }, [47] = { 29, 10, 89, 119 }, [48] = { 39, 30, 96, 119 }, [49] = { 29, 55, 112, 116 }, [50] = { 31, 61, 115, 121 } },
-				{ [0] = { 38, 12, 92, 121 }, [1] = { 29, 13, 95, 121 }, [2] = { 38, 12, 93, 121 } },
+				{ [0] = { 41, 11, 87, 121 }, [1] = { 41, 11, 87, 121 }, [2] = { 41, 11, 87, 121 }, [3] = { 41, 11, 87, 121 }, [4] = { 41, 11, 87, 121 }, [5] = { 41, 10, 87, 121 }, [6] = { 41, 10, 87, 121 }, [7] = { 41, 10, 87, 121 }, [8] = { 41, 10, 87, 121 }, [9] = { 41, 10, 87, 121 }, [10] = { 41, 10, 87, 121 }, [11] = { 41, 11, 87, 121 }, [12] = { 41, 11, 87, 121 }, [13] = { 41, 11, 87, 121 }, [14] = { 41, 11, 87, 121 }, [15] = { 41, 11, 87, 121 }, [16] = { 41, 11, 87, 121 }, [17] = { 41, 10, 87, 121 }, [18] = { 41, 10, 87, 121 }, [19] = { 41, 10, 87, 121 }, [20] = { 41, 10, 87, 121 }, [21] = { 41, 10, 87, 121 }, [22] = { 41, 10, 87, 121 }, [23] = { 41, 11, 87, 121 }, [24] = { 25, 9, 94, 121 }, [25] = { 25, 9, 94, 121 }, [26] = { 25, 9, 93, 121 }, [27] = { 25, 10, 94, 121 }, [28] = { 25, 9, 94, 121 }, [29] = { 25, 9, 93, 121 }, [30] = { 24, 21, 94, 121 }, [31] = { 26, 26, 93, 121 }, [32] = { 48, 5, 90, 121 }, [33] = { 51, 8, 95, 121 }, [34] = { 18, 24, 97, 121 }, [35] = { 27, 24, 103, 121 }, [36] = { 20, 15, 96, 121 }, [37] = { 40, 11, 87, 121 }, [38] = { 47, 6, 91, 121 }, [39] = { 41, 11, 87, 121 }, [40] = { 25, 10, 97, 121 }, [41] = { 25, 11, 96, 121 }, [42] = { 22, 10, 94, 121 }, [43] = { 40, 11, 87, 121 }, [44] = { 47, 10, 89, 121 }, [45] = { 24, 10, 96, 121 }, [46] = { 26, 10, 99, 121 }, [47] = { 25, 10, 98, 121 }, [48] = { 49, 13, 94, 121 }, [49] = { 40, 11, 87, 121 }, [50] = { 51, 11, 93, 121 }, [51] = { 30, 11, 91, 121 }, [52] = { 49, 9, 92, 121 }, [53] = { 42, 10, 88, 121 }, [54] = { 52, 10, 94, 121 }, [55] = { 52, 11, 94, 121 }, [56] = { 42, 12, 88, 121 }, [57] = { 49, 14, 95, 111 }, [58] = { 48, 7, 88, 121 }, [59] = { 24, 18, 92, 120 }, [60] = { 28, 5, 90, 121 }, [61] = { 31, 5, 87, 121 }, [62] = { 32, 5, 87, 121 }, [63] = { 28, 11, 93, 121 } },
+				{ [0] = { 46, 13, 92, 121 }, [1] = { 48, 27, 91, 121 }, [2] = { 48, 25, 92, 121 }, [3] = { 47, 10, 90, 121 }, [4] = { 19, 10, 123, 121 }, [5] = { 46, 3, 88, 121 }, [6] = { 46, 4, 88, 121 }, [7] = { 41, 10, 88, 121 }, [8] = { 44, 10, 90, 121 }, [9] = { 46, 5, 85, 121 }, [10] = { 45, 6, 85, 121 }, [11] = { 44, 6, 84, 121 }, [12] = { 20, 17, 102, 121 }, [13] = { 23, 19, 102, 121 }, [14] = { 41, 10, 88, 121 }, [15] = { 41, 10, 88, 121 }, [16] = { 37, 10, 82, 121 }, [17] = { 32, 10, 77, 121 }, [18] = { 34, 10, 79, 121 }, [19] = { 32, 19, 119, 121 }, [20] = { 31, 18, 73, 121 }, [21] = { 51, 10, 95, 121 }, [22] = { 41, 10, 88, 121 }, [23] = { 42, 9, 104, 121 }, [24] = { 45, 10, 99, 121 }, [25] = { 42, 9, 103, 121 }, [26] = { 43, 9, 103, 121 }, [27] = { 33, 9, 75, 121 }, [28] = { 40, 16, 92, 121 }, [29] = { 39, 18, 84, 120 }, [30] = { 46, 7, 84, 121 }, [31] = { 36, 7, 74, 121 }, [32] = { 44, 36, 96, 121 }, [33] = { 47, 7, 90, 121 }, [34] = { 48, 6, 92, 121 }, [35] = { 31, 2, 123, 121 }, [36] = { 40, 45, 98, 121 }, [37] = { 49, 23, 95, 120 }, [38] = { 44, 9, 86, 121 }, [39] = { 43, 9, 86, 121 }, [40] = { 46, 10, 88, 121 }, [41] = { 49, 10, 93, 121 }, [42] = { 41, 11, 87, 121 }, [43] = { 45, 12, 90, 121 }, [44] = { 44, 12, 90, 121 }, [45] = { 43, 12, 93, 121 }, [46] = { 43, 10, 89, 121 }, [47] = { 44, 29, 93, 121 }, [48] = { 44, 11, 90, 121 }, [49] = { 29, 11, 90, 121 }, [50] = { 17, 35, 105, 121 }, [51] = { 23, 18, 106, 121 }, [52] = { 13, 37, 105, 121 }, [53] = { 11, 20, 106, 121 }, [54] = { 13, 34, 112, 121 }, [55] = { 70, 51, 102, 121 }, [56] = { 28, 25, 108, 121 }, [57] = { 37, 25, 91, 121 }, [58] = { 41, 11, 87, 121 }, [59] = { 41, 11, 87, 121 }, [60] = { 51, 10, 94, 121 }, [61] = { 52, 10, 94, 121 }, [62] = { 32, 10, 91, 121 }, [63] = { 32, 10, 91, 121 } },
+				{ [0] = { 22, 26, 98, 121 }, [1] = { 21, 36, 99, 121 }, [2] = { 21, 15, 98, 121 }, [3] = { 21, 15, 98, 121 }, [4] = { 21, 16, 99, 121 }, [5] = { 22, 12, 99, 121 }, [6] = { 21, 15, 98, 121 }, [7] = { 21, 15, 98, 121 }, [8] = { 21, 16, 100, 121 }, [9] = { 22, 12, 99, 121 }, [10] = { 23, 8, 96, 121 }, [11] = { 45, 9, 87, 121 }, [12] = { 43, 10, 88, 121 }, [13] = { 20, 14, 95, 121 }, [14] = { 19, 17, 93, 121 }, [15] = { 19, 16, 94, 121 }, [16] = { 51, 28, 94, 121 }, [17] = { 27, 21, 93, 121 }, [18] = { 22, 20, 90, 121 }, [19] = { 49, 34, 90, 117 }, [20] = { 24, 12, 94, 121 }, [21] = { 21, 9, 93, 121 }, [22] = { 7, 7, 91, 121 }, [23] = { 14, 16, 112, 121 }, [24] = { 28, 7, 82, 121 }, [25] = { 20, 19, 95, 121 }, [26] = { 20, 22, 94, 121 }, [27] = { 46, 27, 93, 121 }, [28] = { 49, 10, 85, 121 }, [29] = { 47, 10, 85, 121 }, [30] = { 47, 10, 84, 121 }, [31] = { 48, 9, 88, 121 }, [32] = { 51, 8, 92, 121 }, [33] = { 27, 19, 100, 121 }, [34] = { 52, 7, 93, 121 }, [35] = { 41, 11, 88, 121 }, [36] = { 46, 10, 88, 121 }, [37] = { 41, 11, 88, 121 }, [38] = { 42, 11, 88, 121 }, [39] = { 40, 11, 87, 121 }, [40] = { 45, 11, 92, 121 }, [41] = { 47, 10, 86, 121 }, [42] = { 53, 10, 92, 121 }, [43] = { 53, 11, 94, 121 }, [44] = { 12, 11, 94, 121 }, [45] = { 51, 14, 96, 121 }, [46] = { 43, 12, 90, 121 }, [47] = { 41, 11, 87, 121 }, [48] = { 43, 11, 90, 121 }, [49] = { 19, 10, 92, 121 }, [50] = { 45, 13, 89, 121 }, [51] = { 50, 16, 92, 121 }, [52] = { 47, 7, 96, 121 }, [53] = { 26, 16, 103, 121 }, [54] = { 45, 8, 86, 121 }, [55] = { 41, 11, 88, 121 }, [56] = { 46, 6, 87, 121 }, [57] = { 52, 5, 90, 118 }, [58] = { 44, 5, 85, 121 }, [59] = { 42, 11, 88, 121 }, [60] = { 28, 10, 56, 114 }, [61] = { 51, 11, 75, 121 }, [62] = { 29, 3, 111, 121 }, [63] = { 21, 3, 126, 121 } },
+				{ [0] = { 54, 31, 98, 121 }, [1] = { 51, 14, 95, 121 }, [2] = { 42, 11, 88, 121 }, [3] = { 21, 8, 100, 121 }, [4] = { 54, 19, 98, 117 }, [5] = { 25, 8, 52, 121 }, [6] = { 20, 10, 93, 121 }, [7] = { 41, 11, 88, 121 }, [8] = { 42, 17, 93, 121 }, [9] = { 24, 20, 76, 121 }, [10] = { 46, 11, 88, 121 }, [11] = { 25, 10, 68, 121 }, [12] = { 44, 38, 97, 121 }, [13] = { 45, 20, 90, 121 }, [14] = { 45, 12, 91, 121 }, [15] = { 22, 6, 80, 121 }, [16] = { 32, 39, 100, 121 }, [17] = { 39, 44, 96, 119 }, [18] = { 41, 0, 83, 121 }, [19] = { 41, 3, 80, 121 }, [20] = { 42, 35, 87, 121 }, [21] = { 42, 32, 87, 121 }, [22] = { 45, 24, 83, 121 } },
 			},
 		},
 		[11] = { -- 11_tink
@@ -6397,7 +6476,7 @@ return {
 	ODO = { Title = "ROOTS", Lines = {
 		"Odo plants the Lantern's ash in the heart of the forest, where the oldest tree fell last winter.",
 		"By spring a sapling stands there, glowing faintly at night.",
-		"Lin's charms hang from its first branch. For one whole season, none of them ring.",
+		"Sumi hangs a small wooden bird from its first branch. She asked before she carved it.",
 	} },
 	BRAKKA = { Title = "GRANDMOTHER'S TABLE", Lines = {
 		"Brakka wins, and the first thing he does is cook for everyone he beat.",
@@ -6424,10 +6503,10 @@ return {
 		"For the first time in a hundred winters the sword drips. Rime watches it shrink, and does not stop it.",
 		"By spring the road is open to anyone. Rime still walks it every morning, just to say good morning to travellers.",
 	} },
-	LIN = { Title = "THE QUIET BELLS", Lines = {
-		"Lin finally learns what the charms were warning her about: the wish itself.",
-		"She seals the Lantern with a talisman of her own making and gives the key to Odo.",
-		"Her bells are quiet now. Near Tesshin, they have started to ring softly, as if to say hello.",
+	SUMI = { Title = "WOUND BY HAND", Lines = {
+		"Sumi sets the Last Lantern on her workbench and asks the doll why she still moves.",
+		"Odette opens the little door over her heart. There is no key inside, only a scrap of red thread, tied in Sumi's grandmother's knot.",
+		"\"Oh,\" says Sumi. She ties her own thread beside it. The workshop opens again in the spring, with two names over the door.",
 	} },
 	TINK = { Title = "OPEN WORKSHOP", Lines = {
 		"Tink's inventions sell out on the first day. He gives the plans away on the second.",
@@ -6729,6 +6808,7 @@ return {
 		Glove = { Dash = { 9, 0.6 }, Thick = 0.8 },
 		Ice = { Wave = 1, Pale = true },
 		Charm = { Dash = { 20, 0.5 }, Thick = 0.75 },
+		Thread = { Thick = 0.7, Bands = { 2.2, 1.5 } },
 		Piston = { Thick = 1.35, Dash = { 35, 0.8 } },
 		Sword = { Thick = 1.1, Pale = true },
 		Ink = { Rag = true, Thick = 1.35 },
@@ -6747,7 +6827,7 @@ return {
 		MARLO = { Trail = "Flame", Mote = { rgb(255, 168, 62), 3, -14 } },
 		NYX = { Trail = "Glove", Mote = { rgb(110, 226, 255), 2, 0 } },
 		RIME = { Trail = "Ice", Mote = { rgb(190, 236, 255), 3, 14 } },
-		LIN = { Trail = "Charm", Mote = { rgb(246, 132, 178), 2, 5 } },
+		SUMI = { Trail = "Thread", Mote = { GOLD, 2, 4 } },
 		TINK = { Trail = "Piston", Mote = { rgb(246, 136, 58), 3, 24 } },
 		AUREL = { Trail = "Sword", Mote = { GOLD, 2, -6 } },
 		PIP = { Trail = "Ink", Mote = { rgb(96, 62, 150), 3, 34 } },
@@ -6756,6 +6836,10 @@ return {
 		KAGE = { Trail = "Twin", Mote = { rgb(132, 72, 196), 2, -8 } },
 		VESPER = { Trail = "Knives", Mote = { rgb(214, 222, 236), 1, 0 } },
 	},
+	-- bodies that are nobody's (client/Partner): the second body stands Ahead studs in front until someone is caught; the
+	-- giant hand hangs Lift studs up at HandScale times a fighter's pixels, opens for Open seconds and drops in Fall
+	Partner = { Ahead = 5.2, Depth = 0.55, Glints = 10, HandScale = 2, HandDepth = 0.64, Lift = 4, Open = 0.1, Fall = 0.1 },
+	Squash = { HandPress = { Time = 0.42, H = 0.34, W = 1.35 } }, -- UltLook -> squashed flat: how low, how wide, and back up over Time
 	Move = {
 		Dust = DUST,
 		Dash = { "DashDust", 1, 18 }, Jump = { "JumpDust", 1, 18 }, Land = { "LandRing", 1, 20 }, HardLand = { "LandRing", 2, 16 },
@@ -7297,7 +7381,7 @@ return {
 	Name = "THE VERDANT RUINS",
 	Tagline = "The forest took the temple back",
 	Order = 3,
-	Home = { "ODO", "LIN", "GANTO" }, -- arcade: these fighters' home stage
+	Home = { "ODO", "SUMI", "GANTO" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
 		Atlas = 131528220955077, -- assets/duels/maps/OldWood.png
@@ -8231,7 +8315,7 @@ for _, r in ipairs(DuelConfig.Roster) do
 end
 -- MIGRATION: fighters who left the roster -> the fighter who took their slot. Saves keyed by the old name
 -- (mastery, fighters played, endings, mission fighter lists) are read as the new one, so nothing is lost.
-Progression.Renamed = { KAZE = "KODI", HOKU = "KODI", HAYATE = "RIME" }
+Progression.Renamed = { KAZE = "KODI", HOKU = "KODI", HAYATE = "RIME", LIN = "SUMI" }
 local function rename(k)
 	return Progression.Renamed[k] or k
 end
@@ -9070,9 +9154,9 @@ local Designs = {
 	{ Id = "SkinSigNyx", Slug = "dead_signal", Fighter = 8, Name = "NYX: DEAD SIGNAL", Tier = "Legendary", Set = "GLITCH", Source = "Robux, when it is drawn", Desc = "No station. Still broadcasting.",
 		Fx = { Spark = rgb(110, 255, 140), Trail = rgb(80, 230, 120) }, Look = "a black hooded jumpsuit, a cracked CRT screen as a mask that shows pixel faces, and a glove trailing loose cables",
 		Extra = "Effects use green static and scan lines. Intro: boots up from a corrupted frame." },
-	{ Id = "SkinSigLin", Slug = "paper_crane", Fighter = 10, Name = "LIN: PAPER CRANE", Tier = "Epic", Set = "LANTERN FESTIVAL", Source = "Season 1 premium track", Desc = "A thousand folds, one wish left.",
-		Fx = { Spark = rgb(255, 244, 226), Trail = rgb(226, 70, 70) }, Look = "white and red shrine-maiden robes with folded paper sleeves",
-		Extra = "Talismans become paper cranes that fly to the target. Bell sounds become paper rustles and a gong." },
+	{ Id = "SkinSigLin", Slug = "paper_crane", Fighter = 10, Name = "SUMI: PAPER CRANE", Tier = "Epic", Set = "LANTERN FESTIVAL", Source = "Season 1 premium track", Desc = "A thousand folds, one wish left.",
+		Fx = { Spark = rgb(255, 244, 226), Trail = rgb(226, 70, 70) }, Look = "a white and red coat with folded paper sleeves; ODETTE folded out of white paper with a red heart",
+		Extra = "The hand becomes a giant folded paper hand. Sounds become paper rustles and a gong." },
 	{ Id = "SkinSigTink", Slug = "clockwork_tinker", Fighter = 11, Name = "TINK: CLOCKWORK TINKER", Tier = "Epic", Set = "FORGE", Price = 1800, Desc = "It ticks. It is meant to tick.",
 		Fx = { Spark = rgb(240, 190, 90), Trail = rgb(214, 160, 80) }, Look = "brass goggles, a backpack of gears and pipes, and gauntlets with visible pistons and pressure gauges",
 		Extra = "Steam puffs on every heavy hit." },
@@ -9681,10 +9765,10 @@ Story.Rivals = {
 	{ "AUREL", "VESPER", "HONOUR AGAINST THE HOUSE.", "NO TRICK BEATS A STRAIGHT BLADE.", "NEVER LOST A DUEL? WHAT ODDS I GOT." },
 	{ "BRAKKA", "SEIRYU", "WHO WORE THE SILVER ROBE?", "GRANDMOTHER SENDS HER REGARDS.", "SHE FOUGHT BETTER. ASK ME WHEN READY." },
 	{ "BRAKKA", "ODO", "THREE GENERATIONS OF STUMPS.", "TREES GROW BACK. YOU MIGHT TOO.", "THE FOREST REMEMBERS YOUR NAME." },
-	{ "ODO", "LIN", "OLD FRIENDS, ONE WISH.", "FORGIVE ME, LIN. THE TREES CANNOT WAIT.", "GO HOME AND REST, ODO. I WILL KEEP WATCH." },
+	{ "ODO", "SUMI", "THE WOOD AND THE CARVER.", "ONE BRANCH, I SAID. NOT TWO.", "IT FELL ON ITS OWN, ODO. ASK ODETTE." },
 	{ "SEIRYU", "PIP", "THE LAST PAGE OF THE STORY.", "WRITE THAT DOWN.", "CHAPTER NINE: THE SAGE FALLS OVER." },
 	{ "TESSHIN", "KAGE", "TWO ENDS OF ONE RED THREAD.", "I KNOW YOUR FACE. I KNOW YOUR NAME.", "CUT THE THREAD, TESSHIN." },
-	{ "TESSHIN", "LIN", "THE SWORD THAT SILENCES BELLS.", "YOUR BELLS ARE RIGHT TO BE AFRAID.", "LISTEN. THEY ARE RINGING AGAIN." },
+	{ "TESSHIN", "SUMI", "TWO KINDS OF THREAD.", "YOUR THREAD PULLS. MINE CUTS.", "YOURS IS TIED TO SOMEBODY TOO." },
 	{ "RIME", "KAGE", "THE ONE WHO WALKED PAST.", "NOBODY PASSES ME TWICE.", "YOU LOOKED RIGHT AT ME ON THAT ROAD." },
 	{ "MARLO", "TINK", "THE LANTERN IS FIXED. THE FIGHT IS ON.", "NEXT REPAIR IS ON ME, TINK!", "I PUT THAT LANTERN TOGETHER. I CAN DUCK IT." },
 	{ "MARLO", "VESPER", "NOT FOR SALE.", "STILL NOT SELLING.", "FINAL OFFER: THE LANTERN FOR YOUR TEETH." },
@@ -9701,7 +9785,7 @@ Story.Quotes = {
 	MARLO = { "WAIT, I WON AGAIN? NOBODY TELL MY BOSS.", "DELIVERY FOR YOU. SIGN HERE.", "KEEP THE LIGHT ON, I WILL BE BACK." },
 	NYX = { "SIGNAL LOST.", "YOU BROADCAST EVERY PUNCH, YOU KNOW.", "DID YOU TRY TURNING YOURSELF OFF AND ON?" },
 	RIME = { "THE ROAD IS CLOSED.", "QUIET. LET IT SNOW.", "YOU MELTED. MY SWORD DID NOT." },
-	LIN = { "THE BELLS RANG FOR YOU. I AM SORRY.", "TAKE A CHARM. YOU NEED ONE.", "SOMETHING WORSE IS COMING. REST NOW." },
+	SUMI = { "ODETTE SAYS THANK YOU FOR THE DANCE.", "I ONLY HELD THE THREAD.", "SMALL AGAIN. GOOD. SHE IS EASIER TO CARRY." },
 	TINK = { "IT WORKS! WRITE THAT DOWN! IT WORKS!", "WARRANTY DOES NOT COVER YOUR JAW.", "A LITTLE OIL AND YOU WILL BE FINE." },
 	AUREL = { "WELL FOUGHT. THE CROWN THANKS YOU.", "STILL UNDEFEATED. PLEASE, STAND UP.", "THE SUN RISES FOR BOTH OF US." },
 	PIP = { "AND THE SCRIBE WON. NOBODY WILL BELIEVE IT.", "HOLD THAT POSE, I AM DRAWING IT.", "THREE PAGES ON YOU. NOW FOUR." },
@@ -9845,7 +9929,7 @@ DUEL_SERVER = {
 	Ability.StruckWall(strike)             Ability.WallBetween(a, b) -> bool     Ability.Against(a, b) -> bool
 	Ability.Step(dt)                       Ability.Clear(model) (a new round: everything of theirs is gone)
 
-	Places are parts in workspace.DuelZones the clients draw (Fx): attributes Look, Color, Face, Width, Height, Until,
+	Places are parts in workspace.DuelZones the clients draw (Fx): attributes Look, Color, Face, Slot (whose it is), Width, Height, Until,
 	ArmAt, MatchId, Wall. A blinking fighter gets BlinkAt, BlinkFrom (x), a counter CounterAt, a stopped shot CutAt.
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -9915,6 +9999,7 @@ local function add(owner, def, x, face, key, wall)
 	p:SetAttribute("Look", def.Look or "")
 	p:SetAttribute("Color", r and r.Accent or Color3.new(1, 1, 1))
 	p:SetAttribute("Face", face)
+	p:SetAttribute("Slot", owner:GetAttribute("Slot") or 0)
 	p:SetAttribute("Width", def.Width)
 	p:SetAttribute("Height", def.Height)
 	p:SetAttribute("Wall", wall == true)
@@ -10263,7 +10348,9 @@ function Ability.Run(model, face, token, m, name, charge)
 				local r = api.Root(model)
 				local def = step.Zone or step.Wall
 				if r then
-					add(model, def, r.Position.X + f * def.Ahead, f, m.Key, step.Wall ~= nil)
+					local foe = def.Foe and target(model, f, def.Foe)
+					local rf = foe and api.Root(foe)
+					add(model, def, rf and rf.Position.X or r.Position.X + f * def.Ahead, f, m.Key, step.Wall ~= nil)
 				end
 			elseif step.Blink then
 				blink(model, f, step.Blink)
@@ -28246,6 +28333,7 @@ local Moves = require(RS.Duels:WaitForChild("Moves"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local FxConfig = require(RS.Duels:WaitForChild("FxConfig"))
 local Entrance = require(script.Parent:WaitForChild("Entrance"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local SLOW = DuelConfig.Rounds.KoSlow
@@ -28778,6 +28866,14 @@ function FighterView:Update(now, opponentX)
 		self.Entering = nil
 		self.Image.ImageTransparency = 0
 	end
+	-- squashed flat by something that came down on them (FxConfig.Squash): low and wide, then back up in two steps
+	local flat = not ent and FxConfig.Squash[self.Model:GetAttribute("UltLook") or ""]
+	local since = flat and tnow - (self.Model:GetAttribute("UltLookAt") or -math.huge)
+	if flat and since >= 0 and since < flat.Time and act ~= "block" then
+		local p = since < flat.Time * 0.6 and 1 or 0.5
+		ew, eh = 1 + (flat.W - 1) * p, 1 - (1 - flat.H) * p
+		cy -= (1 - eh) * (set.FootY - set.FrameH / 2) * SP * k -- (the soles stay where they are)
+	end
 	local sizeKey = k * 1e6 + ew * 1e3 + eh
 	if self.K ~= sizeKey then
 		self.K = sizeKey
@@ -28927,6 +29023,8 @@ local Scenes = require(script.Parent:WaitForChild("Scenes"))
 local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 local FxConfig = require(RS.Duels:WaitForChild("FxConfig"))
 local FxPool = require(script.Parent:WaitForChild("FxPool"))
+local FighterView = require(script.Parent:WaitForChild("FighterView"))
+local Partner = require(script.Parent:WaitForChild("Partner"))
 local HitFx = require(script.Parent:WaitForChild("HitFx"))
 local MoveFx = require(script.Parent:WaitForChild("MoveFx"))
 
@@ -29075,6 +29173,14 @@ local PATTERNS = {
 		f.BackgroundColor3 = i % 3 == 0 and c2 or c1
 		f.BackgroundTransparency = 0.15
 	end },
+	Heart = { 12, function(f, i, k, t, c1, c2)
+		local beat = 1 + 0.25 * math.max(0, math.sin(t * 9 + i))
+		f.Position = UDim2.fromScale(0.08 + ((i - 1) % 6) * 0.17, i <= 6 and 0.28 or 0.72)
+		f.Size = UDim2.fromScale(0.05 * beat, 0.09 * beat)
+		f.Rotation = 45
+		f.BackgroundColor3 = i % 2 == 0 and c1 or c2
+		f.BackgroundTransparency = 0.2
+	end },
 	Bell = { 10, function(f, i, k, t, c1, c2)
 		local g = (t * 1.2 + k) % 1
 		f.Position = UDim2.fromScale(0.5, 0.5)
@@ -29199,7 +29305,7 @@ local MOTION = {
 Fx.UltMotion = {
 	Claws = { "strike", 9, 0.16 }, Bolt = { "strike", 9, 0.16 }, Palm = { "burst", 12, 0.1 }, Leaf = { "orbit", 16, 0.07 },
 	Cleave = { "burst", 8, 0.14 }, Scroll = { "rise", 12, 0.09 }, Lantern = { "rise", 10, 0.11 }, Glitch = { "jitter", 14, 0.09 },
-	Frost = { "close", 12, 0.11 }, Bell = { "burst", 9, 0.12 }, Gear = { "orbit", 10, 0.11 }, Dawn = { "burst", 10, 0.12 },
+	Frost = { "close", 12, 0.11 }, Bell = { "burst", 9, 0.12 }, Heart = { "orbit", 12, 0.1 }, Gear = { "orbit", 10, 0.11 }, Dawn = { "burst", 10, 0.12 },
 	Ink = { "jitter", 12, 0.1 }, Quake = { "erupt", 12, 0.12 }, Iai = { "fast", 5, 0.18 }, Shadow = { "close", 14, 0.09 },
 	Cards = { "stream", 16, 0.08 },
 }
@@ -29384,6 +29490,12 @@ Fx.UltLooks = {
 	ForgeSwing = { { "Slash", UC.Fire, 0, 0.6, 2, 20 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
 	ForgeRise = { { "SlashUp", UC.Fire, 0, 0.8, 2, 20 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
 	GateBreak = { { "Stones", UC.Stone, 0, 0, 3, 9, true }, { "Planks", UC.Door, 0, 0, 3, 9, true }, { "Inferno", UC.Fire, 0, 1.2, 2, 13 }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
+	-- SUMI and ODETTE: every blow from both sides at once; the hand that comes down, and the heart
+	TwinPalm = { { "Burst", UC.Gold, 0, 0.6, 2, 20 }, { "Ring", UC.Red, 0, 0.6, 1, 20 } },
+	TwinKick = { { "XSlash", UC.Red, 0, 0.8, 2, 20 }, { "Burst", UC.Gold, 0, 0.6, 1, 22 } },
+	TwinFall = { { "XSlash", UC.Red, 0, 0.6, 3, 16 }, { "HeartBurst", UC.Gold, 0, 0.8, 3, 13 }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
+	HandPress = { { "RingBig", UC.Gold, 0, 0.4, 1, 18, true }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
+	HeartBlast = { { "HeartBurst", UC.Gold, 0, 0.6, 2, 15 }, { "Ring", UC.Red, 0, 0.6, 1, 18 } },
 	-- the abilities'
 	Roar = { { "Ring", UC.Ice, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0, 1, 16 } },
 	PalmPink = { { "Hand", UC.Pink, 0, 0.6, 2, 14 }, { "Ring", UC.Pink, 0, 0.6, 1, 18 } },
@@ -29396,6 +29508,7 @@ Fx.UltShots = {
 	Ink = { "Orb", UC.Ink, 2, 14 }, Blast = { "Bolt", UC.Elec, 2, 20 }, Charm = { "Orb", UC.Pink, 2, 14 },
 	Pulse = { "Bolt", UC.Elec, 1, 24 }, Seed = { "Seed", UC.Green, 1, 12 }, Lantern = { "Lantern", UC.Lamp, 1, 8 },
 	Gauntlet = { "Gauntlet", UC.Steam, 1, 20 }, String = { "Seed", UC.Red, 1, 20, Thread = true }, -- (Thread: a line back to his hand)
+	HeartBlast = { "HeartBolt", UC.Gold, 1, 16 },
 	IceWave = { "Spikes", UC.Ice, 1, 14, true }, Quake = { "Crack", UC.Earth, 2, 14, true },
 }
 -- the wind-up and follow-through cues (DuelConfig.Ultimates[..].Cues): { At, Fx, Time[, Ahead] } on the attacker.
@@ -29441,6 +29554,7 @@ Fx.CueLooks = {
 	Leaves = { "Puff", UC.Green, -1.6, 1, 14 }, Embers = { "Burst", UC.Lamp, -1.8, 1, 18 }, VineHook = { "VineHook", UC.Leaf, 0.6, 1, 18 }, Arc = { "SlashUp", UC.Gold, 2.2, 2, 20 }, InkTrail = { "Streak", UC.Ink, 0, 1, 18 },
 	Ignite = { "Inferno", UC.Fire, 0.2, 1, 16 }, Blaze = { "Inferno", UC.Fire, 0.9, 3, 13 },
 	Feathers = { "Feathers", UC.Cream, 0.8, 2, 11 }, Lotus = { "Lotus", UC.Pink, 0.4, 2, 11 }, RedGlint = { "Burst", UC.Red, 0.6, 1, 12 }, Click = { "Burst", UC.Silver, 0.2, 1, 20 }, Shadows = { "Puff", UC.Shadow, 0.2, 2, 14 },
+	HeartGlow = { "HeartBurst", UC.Gold, 0.2, 1, 14 },
 	GateFrame = { "GateFrame", UC.Stone, 0, 3, 14, true }, GateDoors = { "GateDoors", UC.Door, 0, 3, 14, true },
 }
 local ONCE = { RedLine = true, Afterimage = true, Crack = true }
@@ -29483,6 +29597,7 @@ Fx.HitPitch = HitFx.Pitch
 -- Look -> { shape, colour, fps, "tall" (as high as the place) | "wide" (as wide as it), loops }
 Fx.ZoneLooks = {
 	Seal = { "Seal", UC.Silver, 8, "wide", true }, Static = { "Static", UC.Elec, 14, "wide", true }, Puddle = { "Puddle", UC.Ink, 6, "wide", true },
+	GiantHand = { "Hand", UC.Cream, 9, "wide" }, -- (until the drawn hand is uploaded: Partner.Hand)
 	IceWall = { "Wall", UC.Ice, 8, "tall", true }, Vine = { "Vine", UC.Green, 16, "tall" }, Roots = { "Spikes", UC.Green, 14, "wide" }, Fire = { "Fire", UC.Fire, 9, "wide", true },
 }
 local zoneGuis = {}
@@ -29499,6 +29614,13 @@ function stepZones()
 			local size = N * P * scale
 			local at = Vector3.new(z.Position.X, z.Position.Y - (z:GetAttribute("Height") or 4) / 2 + size / 2 - P * scale, 0)
 			g = { At = at, Look = look, Sprung = z:GetAttribute("SprungAt") or 0, Wall = z:GetAttribute("Wall") }
+			local owner = look == Fx.ZoneLooks.GiantHand and MatchLink.Fighter(z:GetAttribute("Slot") or 0)
+			local view = owner and FighterView.Of(owner)
+			if view and Partner.Hand(z, view.Set) then
+				zoneGuis[z] = g
+				UISound.Play("Seal")
+				continue
+			end
 			g.Board = FxPool.Play(at, look[1], look[2], { Loop = look[5], Fps = look[3], Scale = scale, Mirror = (z:GetAttribute("Face") or 1) < 0 })
 			zoneGuis[z] = g
 			UISound.Play(g.Wall and "Ice" or "Seal")
@@ -29507,7 +29629,7 @@ function stepZones()
 			local left = (z:GetAttribute("Until") or 0) - t
 			-- not live yet, or about to go: it blinks
 			local faint = t < (z:GetAttribute("ArmAt") or 0) or (g.Look[5] and left < 0.6)
-			if g.Look[5] and g.Board.Fx then
+			if g.Look[5] and g.Board and g.Board.Fx then
 				g.Board.Gui.Enabled = not faint or math.floor(t * 12) % 2 == 0
 			end
 			local sprung = z:GetAttribute("SprungAt") or 0
@@ -29565,6 +29687,7 @@ function Fx.Step(now, dt, views)
 		if pos then
 			HitFx.Step(model, s.Hits, pos, views, shakePx)
 			MoveFx.Step(model, s.Moves, pos, view, now, shakePx)
+			Partner.Step(model, view)
 			local ko = model:GetAttribute("Action") == "ko"
 			if ko and not s.Ko then
 				ArenaView.React("Ko", pos.X)
@@ -29755,6 +29878,7 @@ function Fx.Step(now, dt, views)
 		end
 	end
 	stepZones()
+	Partner.StepHands()
 	stepCut(now)
 	PixelFx.Step(now)
 	-- camera shake, in whole art pixels
@@ -29782,6 +29906,8 @@ return Fx
 	FxPool.Play(pos, shape, color, { Mirror, Scale, Fps, Loop, Front }) -> board   FxPool.Stop(board)   FxPool.Place(board, pos)
 	FxPool.Bit(pos, pixels, color, vx, vy, gravity, life)   FxPool.Number(pos, text, color, scale)
 	FxPool.Ghost(view, color, life, clear)   a copy of the picture a FighterView shows now, fading out behind it
+	FxPool.Body() -> b   FxPool.Draw(b, image, rect offset, rect size, x, y, w, h, depth)   FxPool.Undraw(b)
+	                                         a picture that stays until it is taken away (Partner), from the same shelf
 	FxPool.Step(now, dt)   FxPool.Warm()   FxPool.Ready() -> bool
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -30010,6 +30136,22 @@ function FxPool.Ghost(view, color, life, clear)
 	g.Gui.Enabled = true
 	g.Born, g.Life, g.Clear = os.clock(), life, clear
 	table.insert(ghosts, g)
+end
+
+-- BODIES ------------------------------------------------------------------------------------------------
+function FxPool.Body()
+	local b = take("Ghost")
+	b.Image.ImageColor3, b.Image.ImageTransparency = Color3.new(1, 1, 1), 0
+	return b
+end
+function FxPool.Draw(b, image, off, size, x, y, w, h, depth)
+	b.Image.Image, b.Image.ImageRectOffset, b.Image.ImageRectSize = image, off, size
+	local k = put(b, x, y, depth)
+	b.Gui.Size = UDim2.new(w * k, 0, h * k, 0)
+	b.Gui.Enabled = true
+end
+function FxPool.Undraw(b)
+	back("Ghost", b)
 end
 
 function FxPool.Step(now, dt)
@@ -36319,6 +36461,126 @@ end
 
 return MoveList
 ]==],
+["Partner"] = [==[--[[
+	PARTNER  (StarterPlayerScripts.Duels.Partner)   the bodies in a fight that are nobody's: drawn from the fighter's own
+	sheets, never hit, never in the way. The server knows nothing of them; its blows land by its own rules.
+
+	A SECOND BODY (a fighter whose art has "partner": SUMI's doll ODETTE, as big as she is, in the ultimate). It has a frame
+	for each frame of ult_loop and shows the one its fighter shows, on the other side of whoever is being hit, facing back.
+	A GIANT HAND (art "giant_hand", over a place whose Look is GiantHand): it hangs in the air, comes down as the place goes
+	live, and falls to pieces.
+	Without that art (not uploaded yet) there is no second body, and the hand is drawn in code (Fx.ZoneLooks).
+
+	Partner.Step(model, view)      every frame, for each fighter on screen
+	Partner.Hand(zone, set) -> bool   a hand for this place, if its owner's art has one
+	Partner.StepHands()            every frame    Partner.Clear()
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local FxConfig = require(RS.Duels:WaitForChild("FxConfig"))
+local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
+local FxPool = require(script.Parent:WaitForChild("FxPool"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+
+local Partner = {}
+local C = FxConfig.Partner
+local bodies, hands = {}, {} -- [model] = { Body, X }   { Body, Set, X, Floor, At }
+Partner.Bodies, Partner.Hands = bodies, hands
+local GOLD = Color3.fromRGB(246, 196, 72)
+
+-- frame i of an animation with its feet on the floor at x (lift: studs above it)
+local function draw(body, set, def, i, x, floor, mirrored, scale, lift, depth)
+	local image, off, size = SpriteSet.Rect(set, def, i, mirrored)
+	local px = set.Pixel * scale
+	FxPool.Draw(body, image, off, size, x, floor + (set.FrameH / 2 - (set.FrameH - set.FootY)) * px + lift, set.FrameW * px, set.FrameH * px, depth)
+end
+
+local function glint(x, floor)
+	for k = 1, C.Glints do
+		local a = k / C.Glints * math.pi * 2
+		FxPool.Bit(Vector3.new(x + math.cos(a) * 0.8, floor + 3 + math.sin(a) * 1.6, 0), 2, GOLD, math.cos(a) * 7, math.sin(a) * 9, 0, 0.35)
+	end
+end
+
+function Partner.Step(model, view)
+	local set = view and view.Set
+	local art = set and set.Anims.partner
+	local b = bodies[model]
+	local shown = art and view.LastV2 and view.LastV2[1] == set.Anims.ult_loop and view.Root and view.Root.Parent
+	if not shown then
+		if b then
+			glint(b.X, b.Floor)
+			FxPool.Undraw(b.Body)
+			bodies[model] = nil
+		end
+		return
+	end
+	local face, x = view.Face, view.Root.Position.X
+	local floor = model:GetAttribute("FloorY") or DuelConfig.Arena.FloorY
+	local victim = model:GetAttribute("Action") == "cine" and MatchLink.Fighter(model:GetAttribute("CineWith") or 0)
+	local new = not b
+	if new then
+		b = { Body = FxPool.Body() }
+		bodies[model] = b
+	end
+	-- on the far side of the one they caught; nobody caught yet: where that would be
+	b.X = victim and (victim:GetAttribute("HoldX") or x + face * DuelConfig.UltCine.Gap) + face * DuelConfig.UltCine.Gap or x + face * C.Ahead
+	b.Floor = floor
+	draw(b.Body, set, art, math.min(view.LastV2[2], #art.Frames), b.X, floor, face > 0, 1, 0, C.Depth)
+	if new then
+		glint(b.X, floor)
+	end
+end
+
+function Partner.Hand(zone, set)
+	local art = set and set.Anims.giant_hand
+	if not art then
+		return false
+	end
+	table.insert(hands, { Body = FxPool.Body(), Set = set, Art = art, X = zone.Position.X, Floor = zone.Position.Y - (zone:GetAttribute("Height") or 4) / 2, At = zone:GetAttribute("ArmAt") or 0, From = DuelConfig.Now() })
+	return true
+end
+
+function Partner.StepHands()
+	local now = DuelConfig.Now()
+	for i = #hands, 1, -1 do
+		local h = hands[i]
+		local d, land = h.Art.Durations, h.Art.Impact or 4
+		local frame, lift
+		if now < h.At then -- it gathers and hangs there, then the last moments are the fall
+			local left = h.At - now
+			frame = left < C.Fall and land - 1 or left < C.Fall + C.Open and land - 2 or 1
+			lift = left < C.Fall and C.Lift * (left / C.Fall) or C.Lift
+		else
+			local t = now - h.At
+			frame, lift = land, 0
+			while d[frame] and t >= d[frame] do
+				t -= d[frame]
+				frame += 1
+			end
+		end
+		if frame > #h.Art.Frames or now - h.At > 2 then
+			FxPool.Undraw(h.Body)
+			table.remove(hands, i)
+		else
+			draw(h.Body, h.Set, h.Art, frame, h.X, h.Floor, false, C.HandScale, lift, C.HandDepth)
+		end
+	end
+end
+
+function Partner.Clear()
+	for m, b in pairs(bodies) do
+		FxPool.Undraw(b.Body)
+		bodies[m] = nil
+	end
+	for i = #hands, 1, -1 do
+		FxPool.Undraw(hands[i].Body)
+		table.remove(hands, i)
+	end
+end
+
+return Partner
+]==],
 ["PartyScreen"] = [==[--[[
 	PARTY SCREEN  (StarterPlayerScripts.Duels.PartyScreen)   play with friends: 1V1 or 2V2  (PLAY > PARTY)
 	Not in a party: CREATE PARTY, or type a friend's code and JOIN.
@@ -37727,7 +37989,7 @@ return Phone
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
 	For the abilities: Beam, Roar, Vine (a pillar), VineHook (a crook thrown on a vine), Trunk and Crown (a tree), Cleaver (a giant one, point down in the floor), Sunrise (half a sun out of the floor), GateFrame and GateDoors (a temple gate that slams shut), Stones and Planks (that gate in pieces), Feathers, Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
-	Gone (the outline a teleport leaves).
+	Gone (the outline a teleport leaves), HeartBolt and HeartBurst (a clockwork heart let go).
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
 
@@ -38470,6 +38732,48 @@ local function lotus(u, v, f, x, y)
 	return d < 0.8 and 4 or 2
 end
 
+-- a heart (1 = its edge, less = inside), about r across from the middle
+local function heartAt(u, v, r)
+	local x, y = u / r, -v / r + 0.12
+	local q = x * x + y * y - 0.72
+	return q * q * q - x * x * y * y * y
+end
+-- the blast from ODETTE's clockwork heart: a white-hot heart with two torn tails of light behind it
+local function heartBolt(u, v, f, x, y)
+	local h = u - 5
+	if heartAt(h, v, 6.4 + (f % 2) * 0.5) <= 0 then
+		return heartAt(h, v, 3.4) <= 0 and 4 or heartAt(h, v, 5) <= 0 and 3 or 2
+	end
+	local tail = (5 - u) / 19 -- 0 at the heart, 1 at the end
+	if tail > 0 and tail < 1 then
+		local w = (1 - tail) * 5.6 + ((x + f * 2) % 4 < 2 and 0.9 or -0.7)
+		local d = math.abs(v)
+		if d < w and not (tail > 0.45 and (x + y + f) % 3 == 0) then
+			return d < w * 0.35 and tail < 0.6 and 4 or d < w * 0.7 and 3 or 2
+		end
+	end
+	return 0
+end
+-- and where it lands: the heart's outline flying open, with sparks at eight points
+local function heartBurst(u, v, f, x, y)
+	local r = ({ 7, 11, 14.5, 16.5, 17.5 })[f]
+	local thick = ({ 0, 0.55, 0.72, 0.84, 0.92 })[f]
+	if heartAt(u, v, r) <= 0 then
+		if f == 1 or heartAt(u, v, r * thick) > 0 then
+			if f == 5 and (x + y) % 2 == 0 then
+				return 0
+			end
+			return f <= 2 and 4 or heartAt(u, v, r * (thick + 1) / 2) > 0 and 2 or 3
+		end
+		return 0
+	end
+	local d, a = math.sqrt(u * u + v * v), math.deg(math.atan2(v, u)) % 45
+	if f >= 2 and f <= 4 and d > r * 1.02 and d < r * 1.02 + 4 and math.abs(a - 22.5) < 5 then
+		return f == 2 and 4 or 3
+	end
+	return 0
+end
+
 -- somebody was here a moment ago: a body's outline coming apart in rows
 local function gone(u, v, f, x, y)
 	local shift = ((y // 2) % 2 == 0 and 1 or -1) * (f - 1) * 2.6
@@ -38647,6 +38951,7 @@ PixelFx.Shapes = {
 	Gauntlet = { N = 24, Frames = 4, Rule = gauntlet },
 	Lotus = { N = 30, Zoom = 1.2, Frames = 5, Rule = lotus },
 	Gone = { N = 28, Frames = 5, Rule = gone },
+	HeartBolt = { N = 32, Frames = 4, Rule = heartBolt }, HeartBurst = { N = 46, Frames = 5, Rule = heartBurst },
 	-- the hits and the floor (big: they stand BEHIND the fighters, so what reads is what flares out round them). Foot: how
 	-- far under the middle the floor is, in the rule's own units
 	RingBig = { N = 80, Zoom = 3.3, Frames = 5, Rule = function(u, v, f, x, y) -- (thins out in lines)
@@ -48747,6 +49052,24 @@ UltMotifs.Grids = {
 		"......kbbk......",
 		"......kkkk......",
 	},
+	Heart = {
+		"................",
+		"..kkkkkkkkkkkk..",
+		".kkwwwwkkwwwwkk.",
+		".kwaaaawwaaaawk.",
+		".kwaaaaaaaaaaak.",
+		"kkwaaabbbbaaaakk",
+		"kwaaaabbbbaaaawk",
+		"kkwaabbwwbbaaakk",
+		".kkwabbwwbbaakk.",
+		"..kkwabbbbaakk..",
+		"...kkwaaaaakk...",
+		"....kwaaaaak....",
+		"....kkwaaakk....",
+		".....kkwakk.....",
+		"......kkkk......",
+		"................",
+	},
 	Gear = {
 		"......kkkk......",
 		"..kkk.kwwk.kkk..",
@@ -49191,7 +49514,11 @@ local function trimOf(body) -- the balance trim of this body's fighter (DuelConf
 end
 -- the older checks were written against the original fighter art: real uploaded new-art sheets are put aside
 -- here and checked on their own in the NEW SPRITE FORMAT block
-local REAL_V2 = DuelConfig.Art.V2
+local REAL_V2 = table.clone(DuelConfig.Art.V2)
+check(#DuelConfig.Art.V2[10].Sheets == 4, "SUMI: an id slot for each of her four sheets")
+if DuelConfig.Art.V2[10].Sheets[1] == 0 then -- (made-up ids only until the real ones are set: her art is checked all the same)
+	REAL_V2[10] = { Sheets = { 980010, 980110, 980210, 980310 } }
+end
 DuelConfig.Art.V2 = {}
 -- ROBUX IDS: the real ones the owner created are whole numbers, and nothing has a price written in code (Roblox
 -- gives it). The rest of the run is about what the game does before and after an id is set up, so (test only)
@@ -52722,6 +53049,29 @@ do
 		DuelConfig.Art.V2[n] = nil
 		SpriteSet.Reset()
 	end
+	do -- SUMI: all of hers on the base sheets
+		DuelConfig.Art.V2[10] = { Sheets = { 0, 0, 0, 0 } }
+		SpriteSet.Reset()
+		check(SpriteSet.For(10).V == 1, "SUMI's sheets not uploaded: the old art of the slot, never a hole")
+		DuelConfig.Art.V2[10] = { Sheets = { 980010, 980110, 980210, 980310 } }
+		SpriteSet.Reset()
+		local set, U = SpriteSet.For(10), DuelConfig.Ultimates.SUMI
+		local list = env.require(RS.Duels.Abilities).List.SUMI
+		local function starts(def, frame, t)
+			for k = 1, frame - 1 do t += def.Durations[k] end
+			return t
+		end
+		check(set.V == 2 and #set.Anims.idleA.Frames == 24, "SUMI uploaded: her own drawings, 24 frames of idle")
+		check(math.abs(starts(set.Anims.special1, 6, 0) - (list.Q.Steps[1].At + list.Q.Steps[1].Zone.Arm)) < 0.011, "SUMI: her arm comes down as the hand lands")
+		check(math.abs(starts(set.Anims.special2, 5, 0) - list.E.Steps[1].At) < 0.011, "SUMI: the blast leaves on its own drawing")
+		for i, frame in ipairs({ 1, 3, 7 }) do
+			check(math.abs(starts(set.Anims.ult_loop, frame, U.Startup) - U.Steps[i].At) < 0.011, "SUMI: ultimate blow " .. i .. " lands on its own drawing")
+		end
+		check(math.abs(SpriteSet.Length(set.Anims.ult_start) - U.Startup) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_loop) - U.Active) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_end) - U.Recovery) < 0.002 and math.abs(SpriteSet.Length(set.Anims.partner) - U.Active) < 0.002, "SUMI's ultimate lasts as long as the move, and so does the doll's")
+		check(SpriteSet.Length(set.Anims.intro) <= DuelConfig.Rounds.EntranceTime - DuelConfig.Entrances.Stagger + 1e-6, "SUMI's entrance fits before ROUND 1")
+		DuelConfig.Art.V2[10] = nil
+		SpriteSet.Reset()
+	end
 	SpriteSet.Sheet2.Fighters[3] = fake
 	SpriteSet.Reset()
 	do -- VOLT's first strips
@@ -53820,7 +54170,7 @@ do
 	check(DuelConfig.Moves.Dash == nil and DuelConfig.Moves.Wave == nil and DuelConfig.Moves.Rise ~= nil, "the shared dash and wave are gone; RISE stays as Knockout's recovery")
 	-- the brief's names, Q then E
 	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "VINE HOOK|STAFF VAULT", BRAKKA = "FULL CARVE|SPARK DRAG", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
-		MARLO = "FIRESTARTER|CURB SLIDE", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING DIVE|FEATHER GUARD", PIP = "INKBLOT|CHAPTER RUSH",
+		MARLO = "FIRESTARTER|CURB SLIDE", NYX = "SIGNAL PULSE|STATIC HOP", SUMI = "THE HAND|HEART BLAST", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING DIVE|FEATHER GUARD", PIP = "INKBLOT|CHAPTER RUSH",
 		GRIMHOLD = "THE ANVIL|GATEBREAKER", TESSHIN = "LATE CUT|RED STRING", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
 	local named = true
 	for _, r in ipairs(DuelConfig.Roster) do
@@ -54046,19 +54396,22 @@ do
 	E.__STEP(0.2)
 	check(hx(rme) < -5 and #zones() == 1, "STATIC HOP: back, with a live wire where NYX stood")
 	-- PROJECTILES: a charm eats one, a cut stops one, a wall breaks one
-	fresh("LIN", 12)
+	fresh("SUMI", 12)
 	foe:SetAttribute("FighterId", ID.NYX)
-	CombatS.Special(me, 1, 1)
+	local eater = MovesS.Get("E_SUMI").Steps[1].Shot.Shot -- (nobody's shot eats another now that LIN rests: lent to the blast)
+	eater.Eats = 1
+	CombatS.Special(me, 2, 1)
 	CombatS.Special(foe, 1, -1)
 	E.__STEP(0.55)
-	check(me:GetAttribute("Health") == CB.MaxHealth, "CHARM TOSS eats the shot coming the other way")
+	check(me:GetAttribute("Health") == CB.MaxHealth, "a shot with Eats eats the shot coming the other way")
+	eater.Eats = nil
 	E.__STEP(0.4)
 	check(lost() > 0, "and flies on")
-	fresh("LIN", 6)
+	fresh("GRIMHOLD", 6)
 	foe:SetAttribute("FighterId", ID.NYX)
 	CombatS.Special(foe, 1, -1)
 	E.__STEP(0.12)
-	CombatS.Special(me, 2, 1)
+	CombatS.Special(me, 1, 1)
 	E.__STEP(0.2)
 	check(me:GetAttribute("Health") == CB.MaxHealth and (me:GetAttribute("CutAt") or 0) > 0, "a counter cuts a projectile out of the air")
 	-- TESSHIN: his cuts land late, and only on the one they were meant for
@@ -54128,24 +54481,6 @@ do
 	check(me:GetAttribute("Health") == CB.MaxHealth, "and a strike does not reach through it")
 	E.__STEP(1.4)
 	check(#zones() == 0, "it stands for two seconds")
-	-- COUNTERS
-	for _, who in ipairs({ "LIN" }) do
-		fresh(who, 2)
-		CombatS.Attack(foe, -1)
-		E.__STEP(0.02)
-		CombatS.Special(me, 2, 1)
-		E.__STEP(0.25)
-		check(me:GetAttribute("Health") == CB.MaxHealth and lost() >= 12 and (me:GetAttribute("CounterAt") or 0) > 0, who .. "'s counter turns a jab round (" .. lost() .. ")")
-		fresh(who, 2)
-		CombatS.Special(me, 2, 1)
-		E.__STEP(0.5)
-		CombatS.Attack(foe, -1)
-		E.__STEP(0.12)
-		check(me:GetAttribute("Health") < CB.MaxHealth and lost() == 0, who .. "'s counter leaves them open when nobody swings")
-		fresh(who, 2)
-		CombatS.Special(me, 2, 1)
-		check(not AbilityS.Countered(foe, me, -1, { Throw = true }) and not AbilityS.Countered(foe, me, -1, { UltStep = true }), "grabs and ultimates are not countered")
-	end
 	-- CHARGE: longer = harder; the server times it, and lets go by itself
 	local function punch(hold)
 		fresh("TINK", 2.6)
@@ -54195,6 +54530,62 @@ do
 	end
 	check(n == 3, "KNIFE FAN: three knives spread out (" .. n .. ")")
 	E.__STEP(1)
+	-- SUMI: the hand comes down where they stand and flattens them; the doll's blast throws them; the doll grows and helps
+	do
+		local list = env.require(RS.Duels.Abilities).List.SUMI
+		local z = list.Q.Steps[1].Zone
+		for _, gap in ipairs({ 3, 8.5 }) do
+			fresh("SUMI", gap)
+			CombatS.Special(me, 1, 1)
+			E.__STEP(list.Q.Steps[1].At + 0.06)
+			local hand = E.workspace.DuelZones:FindFirstChild("Zone")
+			check(hand and math.abs(hand.Position.X - rfoe.Position.X) < 0.4 and hand:GetAttribute("Look") == "GiantHand" and lost() == 0, "THE HAND: it hangs over them, " .. gap .. " studs away, and has not fallen yet")
+			E.__STEP(z.Arm + 0.06)
+			local first = lost()
+			check(first >= 13 and first <= 16 and foe:GetAttribute("UltLook") == "HandPress", "...and comes down: squashed (" .. lost() .. ")")
+			E.__STEP(0.5)
+			check(lost() == first, "...once")
+		end
+		fresh("SUMI", 8)
+		CombatS.Special(me, 1, 1)
+		E.__STEP(list.Q.Steps[1].At + 0.06)
+		at(rfoe, hx(rfoe) + 5)
+		E.__STEP(0.7)
+		check(lost() == 0, "...but whoever steps away in time is safe")
+		fresh("SUMI", 5)
+		CombatS.Special(me, 2, 1)
+		E.__STEP(list.E.Steps[1].At + 0.3)
+		check(lost() >= 11 and foe:GetAttribute("UltLook") == "HeartBlast", "HEART BLAST: the doll's heart hits (" .. lost() .. ")")
+		fresh("SUMI", 18)
+		CombatS.Special(me, 2, 1)
+		E.__STEP(1.1)
+		check(lost() == 0, "...and does not cross the whole stage")
+		local line, u = MovesS.Cine("Ult_SUMI"), DuelConfig.Ultimates.SUMI
+		check(#line.Beats == 2 and line.Blows[3].Info.Final and MovesS.CineAge("Ult_SUMI", line.FinalAt) == u.Steps[3].At, "ODETTE AWAKENS: two blows from both sides, and the one that ends it")
+		-- the second body: a frame of the doll for each of hers, on the far side, facing back; gone when it is over
+		local Pt, FxPoolC = env.require(cfolder.Partner), env.require(cfolder.FxPool)
+		local was = DuelConfig.Art.V2
+		DuelConfig.Art.V2 = REAL_V2
+		SpriteSetS.Reset()
+		local set = SpriteSetS.For(10)
+		check(set.Anims.partner and #set.Anims.partner.Frames == #set.Anims.ult_loop.Frames and set.Anims.giant_hand, "her sheets hold the grown doll and the giant hand")
+		fresh("SUMI", 2.6)
+		local view = { Set = set, Face = 1, Root = rme, LastV2 = { set.Anims.ult_loop, 3 } }
+		me:SetAttribute("Action", "cine")
+		me:SetAttribute("CineWith", foe:GetAttribute("Slot"))
+		foe:SetAttribute("HoldX", rme.Position.X + 2.6)
+		Pt.Step(me, view)
+		local b = Pt.Bodies[me]
+		check(b and b.X > rme.Position.X + 2 and b.Body.Gui.Enabled and b.Body.Image.ImageRectSize.X < 0, "ODETTE stands on the other side of them, facing SUMI")
+		view.LastV2 = { set.Anims.ult_end, 1 }
+		Pt.Step(me, view)
+		check(Pt.Bodies[me] == nil and not b.Body.Gui.Enabled, "...and is small again when it is over")
+		DuelConfig.Art.V2 = was
+		SpriteSetS.Reset()
+		foe:SetAttribute("HoldX", nil)
+		me:SetAttribute("CineWith", nil)
+		me:SetAttribute("Action", "idle")
+	end
 	-- GRIMHOLD: an anvil that hits back, a ram that carries them along, and a gate that shuts and breaks
 	do
 		local list = env.require(RS.Duels.Abilities).List.GRIMHOLD
@@ -54373,7 +54764,7 @@ do
 	check(math.abs(hum.WalkSpeed - DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(ID.TINK, "Speed") * 0.5) < 0.01, "client: slowed, you walk at half speed (" .. hum.WalkSpeed .. ")")
 	-- CPU: uses each ability where it makes sense
 	check(SparringS.Fits(ID.VOLT, 2, 8, false, false) and not SparringS.Fits(ID.VOLT, 2, 2, false, false), "CPU: the beam from afar, not up close")
-	check(not SparringS.Fits(ID.LIN, 2, 2, false, false) and SparringS.Fits(ID.LIN, 2, 2, false, true), "CPU: a counter only in answer to an attack")
+	check(not SparringS.Fits(ID.GRIMHOLD, 1, 2, false, false) and SparringS.Fits(ID.GRIMHOLD, 1, 2, false, true), "CPU: a counter only in answer to an attack")
 	check(SparringS.Fits(ID.BRAKKA, 2, 4, true, false) and not SparringS.Fits(ID.BRAKKA, 2, 4, false, false), "CPU: the anti-air for someone in the air")
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
@@ -56247,12 +56638,16 @@ do
 	local names = {}
 	for _, r in ipairs(DuelConfig.Roster) do
 		names[r.Name] = true
-		for _, gone in ipairs({ "KAZE", "HOKU", "HAYATE" }) do
+		for _, gone in ipairs({ "KAZE", "HOKU", "HAYATE", "LIN BRINGS", "LIN'S" }) do
 			check(not string.find(string.upper(r.Lore), gone, 1, true), r.Name .. "'s story no longer mentions " .. gone)
 		end
 		check(EndingsM[r.Name] ~= nil and r.Kit.UltFx ~= nil, r.Name .. " has an ending and an ultimate look")
 	end
 	check(not names.KAZE and not names.HOKU and not names.HAYATE and DuelConfig.Roster[1].Name == "KODI" and DuelConfig.Roster[9].Name == "RIME" and #DuelConfig.Roster == 17, "KODI holds slot 1 and RIME slot 9")
+	local mig2 = PG.Clean({ Mastery = { LIN = 12 }, Stats = { Played = { LIN = 4 } }, Endings = { LIN = true } })
+	check(mig2.Mastery.SUMI == 12 and mig2.Mastery.LIN == nil and mig2.Stats.Played.SUMI == 4 and mig2.Endings.SUMI == true, "old LIN progress moves to SUMI")
+	local R = DuelConfig.Reserve.LIN
+	check(not names.LIN and DuelConfig.Roster[10].Name == "SUMI" and R.Entry.Name == "LIN" and R.Sheets[1] > 0 and R.Abilities.Q and R.Abilities.E and R.Ultimate and #R.Ending.Lines == 3, "SUMI holds slot 10; LIN waits in the reserve with her moves, art and ending")
 	check(DuelConfig.Reserve.HAYATE.Entry.Name == "HAYATE" and DuelConfig.Reserve.HAYATE.Sheet > 0, "HAYATE waits in the reserve with his art, for a future release")
 	local junk = PG.Clean({ Stats = { Played = { KODI = 3, NOPE = 9 }, BestCombo = -4, Streak = 2, BestStreak = 1 }, Endings = { KODI = true, VOLT = "yes", NOPE = true }, Ach = { FirstWin = true, Fake = true } })
 	check(junk.Stats.Played.KODI == 3 and junk.Stats.Played.NOPE == nil and junk.Stats.BestCombo == 0 and junk.Stats.BestStreak == 2, "saved stats are checked (names, ranges, best streak never below the current one)")

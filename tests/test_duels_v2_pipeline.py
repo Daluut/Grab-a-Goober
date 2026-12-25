@@ -220,7 +220,7 @@ _lua = open(os.path.join(_root, "duels", "shared", "DuelSheet2.lua"), encoding="
 import re as _re
 _scales = _re.findall(r"Scale = ([\d.]+)", _lua)
 check(len(_scales) == 17 and set(_scales) == {"1"}, "all 17 fighters are drawn at whole pixels")
-check(set(RECIPES) == set(V.FOLDERS), "every fighter has an ultimate recipe")
+check(set(RECIPES) == set(V.FOLDERS) - {"10_sumi"}, "every fighter has an ultimate recipe (SUMI's is drawn: her own strips)")
 
 # SKINS: redrawn strips go exactly where the fighter's own frames are; anything missing keeps the normal look
 import skin_art as SK

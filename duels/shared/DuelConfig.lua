@@ -36,6 +36,7 @@ DuelConfig.Art = {
 		[6] = { Id = 111123654756949 }, -- pictures_06.png
 		[8] = { Id = 75588954933303 }, -- pictures_08.png
 		[9] = { Id = 121998534773551 }, -- pictures_09.png
+		[10] = { Id = 0 }, -- pictures_10.png (0 = not uploaded yet)
 		[11] = { Id = 101887150096744 }, -- pictures_11.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 		[13] = { Id = 131245076898404 }, -- pictures_13.png
@@ -66,7 +67,8 @@ DuelConfig.Art = {
 		[8] = { Sheets = { 85091594022058 }, New = { 131116822906916, 138300178477309, 106386154043752, 72042929718304, 97205549335236 } }, -- fighter_08_1.png; New: fighter_08_new_1.png ...
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
 		[9] = { Sheets = { 138261259817625 }, New = { 129109050431493, 134600205593070, 81859470304248, 82186424645149 } }, -- fighter_09_1.png; New: fighter_09_new_1.png to _4
-		[10] = { Sheets = { 116575304696422, 119046454614669 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames)
+		-- slot 10 is SUMI (C208), not uploaded yet: the oldest art of the slot shows until all four are in (LIN's uploads are kept in Reserve).
+		[10] = { Sheets = { 0, 0, 0, 0 } }, -- fighter_10_1.png to fighter_10_4.png
 		[11] = { Sheets = { 116809687355873 }, New = { 82800361296552, 131706571218029, 91638518674375, 99078307379646 } }, -- fighter_11_1.png; New: fighter_11_new_1.png to _4
 		[12] = { Sheets = { 115538975421698 }, New = { 79191477339254, 76956605115838, 131457858792304 } }, -- fighter_12_1.png; New: fighter_12_new_1.png to _3
 		[13] = { Sheets = { 108785176330268 }, New = { 77139972870281, 108399244852472, 76337154151763 } }, -- fighter_13_1.png; New: fighter_13_new_1.png to _3
@@ -241,7 +243,7 @@ DuelConfig.Grabs = {
 	MARLO = { Hold = { 1.8, 0 }, Lift = { -1.6, 1.6 }, Release = 0.28, Knock = 16, Up = 14, Back = true, Look = "Toss" },
 	NYX = { Hold = { 2, 0 }, Lift = { 2.2, 0.8 }, Release = 0.3, Knock = 20, Up = 12, Look = "Shock" },
 	RIME = { Hold = { 2, 0 }, Lift = { 2, 0 }, Release = 0.46, Knock = 20, Up = 10, Look = "Shatter" },
-	LIN = { Hold = { 1.8, 0 }, Lift = { -1.8, 1.4 }, Release = 0.32, Knock = 14, Up = 18, Back = true, Look = "Palm" },
+	SUMI = { Hold = { 1.8, 0 }, Lift = { 1.6, 0.8 }, Release = 0.36, Knock = 16, Up = 12, Look = "Slam" },
 	TINK = { Hold = { 1.8, 0 }, Lift = { 1.8, 0.4 }, Release = 0.4, Knock = 6, Up = 34, Look = "Piston" },
 	AUREL = { Hold = { 1.9, 0 }, Lift = { 2.2, 1.2 }, Release = 0.34, Knock = 20, Up = 12, Look = "Cut" },
 	PIP = { Hold = { 1.8, 0 }, Lift = { 2.4, 0.6 }, Release = 0.26, Knock = 18, Up = 12, Look = "Ink" },
@@ -340,7 +342,7 @@ DuelConfig.Roster = {
 		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on GRIMHOLD, who broke the temple gate twenty years ago." },
 	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Accent = rgb(120, 170, 70),
 		Kit = { Ult = "WORLDROOT" },
-		Lore = "Keeper of the Verdant Ruins, the temple the forest swallowed behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
+		Lore = "Keeper of the Verdant Ruins, the temple the forest swallowed behind the shrine. Loggers are coming, and he means to wish the forest out of every map. SUMI cuts wood for her dolls only where he shows her; BRAKKA's family cut his trees for three generations." },
 	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Accent = rgb(236, 112, 40),
 		Kit = { Ult = "HEIRLOOM" },
 		Lore = "Fights with the cleaver his grandmother carried to the last tournament. She lost in the final to someone in a silver robe. He thinks it was SEIRYU. SEIRYU will not say." },
@@ -358,9 +360,11 @@ DuelConfig.Roster = {
 	{ Name = "RIME", Title = "Frost Blade", HoldPose = true, Style = "Ice sword", Accent = rgb(120, 188, 236),
 		Kit = { Ult = "WHITE SILENCE" },
 		Lore = "Guards the frozen road to the shrine with a sword of ice that never melts. Every fighter here walked past RIME except KAGE, so RIME came down to find out how, and to keep KODI off the glacier." },
-	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Accent = rgb(80, 180, 120),
-		Kit = { Ult = "RINGING BELLS" },
-		Lore = "Her charms ring before trouble arrives, and this year they have not stopped. She came to find what is coming. ODO is her oldest friend; TESSHIN's sword makes her bells go silent, which frightens her more." },
+	-- slot 10: SUMI since C208. LIN left the roster; everything of hers waits in DuelConfig.Reserve, and
+	-- Progression.Renamed carries saved LIN progress to SUMI.
+	{ Name = "SUMI", Title = "Red Puppeteer", Style = "Palms, kicks and a doll", Accent = rgb(206, 44, 62),
+		Kit = { Ult = "ODETTE AWAKENS" },
+		Lore = "The last of a family of doll makers. ODETTE, porcelain with a clockwork heart, was her grandmother's finest, and has not been wound in forty years. She moves anyway. SUMI wants the wish to ask her why." },
 	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Accent = rgb(200, 130, 60),
 		Kit = { Ult = "SCRAP TITAN" },
 		Lore = "Built VOLT's visor and both of his own gauntlets. Entered to show his inventions to the world, and maybe sell a few. He feels guilty about whatever that visor is doing now." },
@@ -393,7 +397,7 @@ for _, r in ipairs(DuelConfig.Roster) do
 end
 -- ULTIMATE looks: each fighter's cinematic uses one of the Fx patterns (Claws = raking claws, Bolt = lightning,
 -- Palm = a wall of palm rings, Leaf = whirling leaves, Cleave = huge slash arcs, Scroll = sutra glyph rain,
--- Lantern = lantern-light rays, Glitch = signal static, Frost = ice crystals, Bell = ringing shockwaves,
+-- Lantern = lantern-light rays, Glitch = signal static, Frost = ice crystals, Heart = clockwork hearts,
 -- Gear = spinning cogs, Dawn = a sunrise burst, Ink = ink splashes, Quake = cracking ground, Iai = one cut
 -- across the screen, Shadow = night closing in, Cards = a storm of knives) and two colours of their own.
 local ULT = {
@@ -406,7 +410,7 @@ local ULT = {
 	MARLO = { "Lantern", rgb(255, 200, 90), rgb(90, 150, 240) },
 	NYX = { "Glitch", rgb(170, 100, 255), rgb(90, 255, 220) },
 	RIME = { "Frost", rgb(220, 245, 255), rgb(120, 188, 236) }, -- ice crystals closing in
-	LIN = { "Bell", rgb(120, 230, 160), rgb(255, 230, 140) },
+	SUMI = { "Heart", rgb(226, 48, 66), rgb(255, 214, 110) },
 	TINK = { "Gear", rgb(230, 150, 70), rgb(255, 230, 120) },
 	AUREL = { "Dawn", rgb(255, 230, 120), rgb(255, 160, 60) },
 	PIP = { "Ink", rgb(40, 30, 60), rgb(230, 190, 110) },
@@ -501,10 +505,14 @@ DuelConfig.Ultimates = {
 		Steps = {
 			{ At = 0.6, Shot = { Speed = 30, Range = 14, Radius = 1.1, Damage = 22, Knock = 0, HitStun = 0.7, Freeze = 0.7, Last = true, Look = "IceWave" } },
 		} },
-	LIN = { Startup = 0.4, Active = 1.0, Recovery = 0.6,
+	-- she lets go of the thread and the doll lands behind them as big as she is (client/Partner.lua): a palm, a kick and
+	-- an axe kick, each from both sides at the same moment. Then ODETTE is small again, in her hands
+	SUMI = { Startup = 0.5, Active = 1.24, Recovery = 0.6, Drive = { { 0.36, 0.5, 4.5 }, { 0.68, 0.78, 0.6 }, { 1.2, 1.42, 0.8 } }, Stop = 1.8,
+		Cues = { { At = 0.24, Fx = "HeartGlow", Time = 0.1, Ahead = 1.4 } },
 		Steps = {
-			{ At = 0.5, Shot = { Speed = 36, Range = 10, Radius = 1, Damage = 8, Knock = 0, HitStun = 0.75, Pull = 2.4, Look = "Charm" } },
-			{ At = 1.0, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 22, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "Bell" } },
+			{ At = 0.5, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 8, Knock = 1, HitStun = 0.5, Look = "TwinPalm" } },
+			{ At = 0.78, Hit = { Reach = 4.4, Height = 5, Damage = 8, Knock = 1, HitStun = 0.8, Look = "TwinKick" } },
+			{ At = 1.42, Window = 0.1, Hit = { Reach = 4.6, Height = 5, Damage = 18, Knock = 16, KnockUp = 14, HitStun = 0.8, Final = true, Look = "TwinFall" } },
 		} },
 	-- scrap flies in and locks onto his arm as one giant gauntlet: a swing across, then the smash from above
 	TINK = { Startup = 0.55, Active = 0.8, Recovery = 0.65, Drive = { { 0.5, 0.64, 1.5 }, { 0.95, 1.08, 1 } },
@@ -608,7 +616,7 @@ DuelConfig.UltCine = {
 		MARLO = { Look = "Flame", Beats = { 0.05, 0.3, 0.52, 0.71, 0.87, 1.0 } }, -- a fire catching: each blow sooner than the last
 		NYX = { Look = "Blast", Beats = { 0.05, 0.15, 0.25, 0.6, 0.7, 0.8, 1.05 } }, -- stutters like a bad signal
 		RIME = { Look = "IceWave", Beats = { 0.1, 0.35, 0.6, 0.85, 1.1 } }, -- even, cold cuts
-		LIN = { Look = "Charm", Beats = { 0.1, 0.4, 0.7, 0.85, 1.0 } }, -- bells that quicken
+		SUMI = { Look = "TwinPalm", Beats = { 0.1, 0.5 }, Wind = 0.9 }, -- palms, kicks, then both leap and come down together
 		TINK = { Look = "Titan", Beats = { 0.1, 0.4, 0.7, 1.05 } }, -- four giant blows, left and right
 		AUREL = { Look = "DawnCut", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- four measured strokes on the wing
 		PIP = { Look = "Ink", Beats = { 0.05, 0.25, 0.4, 0.7, 0.8, 0.9, 1.0 } }, -- scribbles faster and faster
@@ -633,7 +641,7 @@ local STATS = { -- Power, Speed, Defence, Technique, Difficulty
 	KODI = { 4, 3, 3, 2, "Medium" }, VOLT = { 3, 3, 3, 3, "Easy" }, GANTO = { 4, 2, 4, 2, "Easy" },
 	ODO = { 2, 3, 3, 4, "Hard" }, BRAKKA = { 5, 2, 3, 2, "Medium" }, SEIRYU = { 3, 3, 3, 3, "Hard" },
 	MARLO = { 3, 4, 2, 3, "Easy" }, NYX = { 2, 4, 2, 4, "Hard" }, RIME = { 3, 4, 2, 3, "Medium" },
-	LIN = { 2, 3, 3, 4, "Medium" }, TINK = { 4, 2, 3, 3, "Medium" }, AUREL = { 4, 3, 3, 2, "Easy" },
+	SUMI = { 3, 3, 2, 4, "Medium" }, TINK = { 4, 2, 3, 3, "Medium" }, AUREL = { 4, 3, 3, 2, "Easy" },
 	PIP = { 2, 5, 2, 3, "Hard" }, GRIMHOLD = { 5, 1, 4, 2, "Medium" }, TESSHIN = { 4, 3, 2, 3, "Hard" },
 	KAGE = { 3, 5, 1, 3, "Hard" }, VESPER = { 3, 3, 2, 4, "Medium" },
 }
@@ -657,7 +665,7 @@ function DuelConfig.StatMul(fighterId, stat)
 end
 -- BALANCE TRIM: damage dealt, on top of the stats, found with tools/duel_balance.py (CPU against CPU: docs/BALANCE.md)
 -- so nobody wins far more or less than half. Change a number, run the tool again. 1 = untouched
-DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 1.12, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 0.97, AUREL = 1.1, PIP = 1.09, GRIMHOLD = 0.92, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
+DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 1.12, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, SUMI = 1, TINK = 0.97, AUREL = 1.1, PIP = 1.09, GRIMHOLD = 0.92, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -1062,10 +1070,9 @@ DuelConfig.Entrances = {
 		{ Anim = "block_hold", Dur = 0.4 },
 		{ Anim = "idleA", Dur = 0.4 },
 	} },
-	LIN = { Say = "Floats down softly", Steps = {
-		{ Anim = "fall", Dur = 1.1, From = { Y = 9, A = 0.6 }, To = { Y = 0, A = 0 }, Ease = "Out", Rate = 0.4 },
-		{ Anim = "land", Dur = 0.3, Rate = 0.8 },
-		{ Anim = "special2", Dur = 0.55 },
+	SUMI = { Say = "Bows, and the doll bows with her", Steps = {
+		{ Anim = "walkA", Dur = 0.9, From = { X = 7 }, To = { X = 0 }, Rate = 0.8, Ease = "Linear" },
+		{ Anim = "victory", Dur = 0.8 },
 	} },
 	TINK = { Say = "Bounces in, three hops", Steps = {
 		{ Anim = "rise", Dur = 0.32, From = { X = 12 }, To = { X = 7 }, Arc = 3.2, Ease = "Linear" },
@@ -1240,6 +1247,47 @@ DuelConfig.Achievements = {
 -- (HAYATE's art: assets/duels/source/sheets/09_hayate.webp and assets/duels/source/v2/09_hayate/; his arcade
 -- ending is kept here too: move it back into Endings.lua.)
 DuelConfig.Reserve = {
+	LIN = {
+		Entry = { Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Accent = rgb(80, 180, 120),
+			Kit = { Ult = "RINGING BELLS" },
+			Lore = "Her charms ring before trouble arrives, and this year they have not stopped. She came to find what is coming. ODO is her oldest friend; TESSHIN's sword makes her bells go silent, which frightens her more." },
+		Ult = { "Bell", rgb(120, 230, 160), rgb(255, 230, 140) },
+		Stats = { 2, 3, 3, 4, "Medium" }, Trim = 1.02,
+		Sheets = { 116575304696422, 119046454614669 }, -- her uploaded fighter_10_1.png and _2 (the pictures: assets/duels/source/v2/10_lin/)
+		Skin = { Name = "LIN: PLUM BLOSSOM", Sheets = { 112105636078334 }, UltSheet = 81129244207229, Recolor = { 170, 0.9, 1.05 }, Desc = "Charms tied for the spring festival." },
+		Grab = { Hold = { 1.8, 0 }, Lift = { -1.8, 1.4 }, Release = 0.32, Knock = 14, Up = 18, Back = true, Look = "Palm" },
+		Fx = { Trail = "Charm", Mote = { rgb(246, 132, 178), 2, 5 } },
+		Abilities = {
+			Q = { Name = "CHARM TOSS", Kind = "Shot", Text = "Eats one enemy projectile on its way", Sound = "Bell", Cooldown = 4,
+				Startup = 0.14, Active = 0.06, Recovery = 0.3,
+				Steps = {
+					{ At = 0.14, Shot = { Speed = 28, Range = 22, Radius = 1.1, Eats = 1, Damage = 10, Knock = 9, KnockUp = 5, HitStun = 0.5, Look = "Charm" } },
+				}, Cpu = { Near = 5, Far = 18 } },
+			E = { Name = "LOTUS PALM", Kind = "Counter", Text = "Catches a strike and answers with a palm", Sound = "Bell", Cooldown = 6,
+				Startup = 0.05, Active = 0.4, Recovery = 0.32, Show = { { 0, "block_hold" }, { 0.45, "special2", 3 } }, Cues = { { At = 0, Fx = "Lotus", Time = 0.42 } },
+				Counter = { 0.03, 0.45, { Damage = 15, Knock = 18, KnockUp = 10, HitStun = 0.7, Look = "PalmPink" } },
+				Steps = {}, Cpu = { Near = 0, Far = 4, Threat = true } },
+		},
+		Ultimate = { Startup = 0.4, Active = 1.0, Recovery = 0.6,
+			Steps = {
+				{ At = 0.5, Shot = { Speed = 36, Range = 10, Radius = 1, Damage = 8, Knock = 0, HitStun = 0.75, Pull = 2.4, Look = "Charm" } },
+				{ At = 1.0, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 22, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "Bell" } },
+			} },
+		Cine = { Look = "Charm", Beats = { 0.1, 0.4, 0.7, 0.85, 1.0 } },
+		Entrance = { Say = "Floats down softly", Steps = {
+			{ Anim = "fall", Dur = 1.1, From = { Y = 9, A = 0.6 }, To = { Y = 0, A = 0 }, Ease = "Out", Rate = 0.4 },
+			{ Anim = "land", Dur = 0.3, Rate = 0.8 },
+			{ Anim = "special2", Dur = 0.55 },
+		} },
+		Rivals = { { "ODO", "LIN", "OLD FRIENDS, ONE WISH.", "FORGIVE ME, LIN. THE TREES CANNOT WAIT.", "GO HOME AND REST, ODO. I WILL KEEP WATCH." },
+			{ "TESSHIN", "LIN", "THE SWORD THAT SILENCES BELLS.", "YOUR BELLS ARE RIGHT TO BE AFRAID.", "LISTEN. THEY ARE RINGING AGAIN." } },
+		Quotes = { "THE BELLS RANG FOR YOU. I AM SORRY.", "TAKE A CHARM. YOU NEED ONE.", "SOMETHING WORSE IS COMING. REST NOW." },
+		Ending = { Title = "THE QUIET BELLS", Lines = {
+			"Lin finally learns what the charms were warning her about: the wish itself.",
+			"She seals the Lantern with a talisman of her own making and gives the key to Odo.",
+			"Her bells are quiet now. Near Tesshin, they have started to ring softly, as if to say hello.",
+		} },
+	},
 	HAYATE = {
 		Entry = { Name = "HAYATE", Title = "Glaive of the Pass", Style = "Polearm", Accent = rgb(200, 200, 210),
 		Kit = { Ult = "NO ONE PASSES" }, -- (his abilities were PASS THRUST and GLAIVE LIFT: write both in Abilities.lua if he returns)

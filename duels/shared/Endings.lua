@@ -25,7 +25,7 @@ return {
 	ODO = { Title = "ROOTS", Lines = {
 		"Odo plants the Lantern's ash in the heart of the forest, where the oldest tree fell last winter.",
 		"By spring a sapling stands there, glowing faintly at night.",
-		"Lin's charms hang from its first branch. For one whole season, none of them ring.",
+		"Sumi hangs a small wooden bird from its first branch. She asked before she carved it.",
 	} },
 	BRAKKA = { Title = "GRANDMOTHER'S TABLE", Lines = {
 		"Brakka wins, and the first thing he does is cook for everyone he beat.",
@@ -52,10 +52,10 @@ return {
 		"For the first time in a hundred winters the sword drips. Rime watches it shrink, and does not stop it.",
 		"By spring the road is open to anyone. Rime still walks it every morning, just to say good morning to travellers.",
 	} },
-	LIN = { Title = "THE QUIET BELLS", Lines = {
-		"Lin finally learns what the charms were warning her about: the wish itself.",
-		"She seals the Lantern with a talisman of her own making and gives the key to Odo.",
-		"Her bells are quiet now. Near Tesshin, they have started to ring softly, as if to say hello.",
+	SUMI = { Title = "WOUND BY HAND", Lines = {
+		"Sumi sets the Last Lantern on her workbench and asks the doll why she still moves.",
+		"Odette opens the little door over her heart. There is no key inside, only a scrap of red thread, tied in Sumi's grandmother's knot.",
+		"\"Oh,\" says Sumi. She ties her own thread beside it. The workshop opens again in the spring, with two names over the door.",
 	} },
 	TINK = { Title = "OPEN WORKSHOP", Lines = {
 		"Tink's inventions sell out on the first day. He gives the plans away on the second.",

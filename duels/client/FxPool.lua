@@ -8,6 +8,8 @@
 	FxPool.Play(pos, shape, color, { Mirror, Scale, Fps, Loop, Front }) -> board   FxPool.Stop(board)   FxPool.Place(board, pos)
 	FxPool.Bit(pos, pixels, color, vx, vy, gravity, life)   FxPool.Number(pos, text, color, scale)
 	FxPool.Ghost(view, color, life, clear)   a copy of the picture a FighterView shows now, fading out behind it
+	FxPool.Body() -> b   FxPool.Draw(b, image, rect offset, rect size, x, y, w, h, depth)   FxPool.Undraw(b)
+	                                         a picture that stays until it is taken away (Partner), from the same shelf
 	FxPool.Step(now, dt)   FxPool.Warm()   FxPool.Ready() -> bool
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -236,6 +238,22 @@ function FxPool.Ghost(view, color, life, clear)
 	g.Gui.Enabled = true
 	g.Born, g.Life, g.Clear = os.clock(), life, clear
 	table.insert(ghosts, g)
+end
+
+-- BODIES ------------------------------------------------------------------------------------------------
+function FxPool.Body()
+	local b = take("Ghost")
+	b.Image.ImageColor3, b.Image.ImageTransparency = Color3.new(1, 1, 1), 0
+	return b
+end
+function FxPool.Draw(b, image, off, size, x, y, w, h, depth)
+	b.Image.Image, b.Image.ImageRectOffset, b.Image.ImageRectSize = image, off, size
+	local k = put(b, x, y, depth)
+	b.Gui.Size = UDim2.new(w * k, 0, h * k, 0)
+	b.Gui.Enabled = true
+end
+function FxPool.Undraw(b)
+	back("Ghost", b)
 end
 
 function FxPool.Step(now, dt)

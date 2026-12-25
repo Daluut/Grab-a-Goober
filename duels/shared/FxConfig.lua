@@ -46,6 +46,7 @@ return {
 		Glove = { Dash = { 9, 0.6 }, Thick = 0.8 },
 		Ice = { Wave = 1, Pale = true },
 		Charm = { Dash = { 20, 0.5 }, Thick = 0.75 },
+		Thread = { Thick = 0.7, Bands = { 2.2, 1.5 } },
 		Piston = { Thick = 1.35, Dash = { 35, 0.8 } },
 		Sword = { Thick = 1.1, Pale = true },
 		Ink = { Rag = true, Thick = 1.35 },
@@ -64,7 +65,7 @@ return {
 		MARLO = { Trail = "Flame", Mote = { rgb(255, 168, 62), 3, -14 } },
 		NYX = { Trail = "Glove", Mote = { rgb(110, 226, 255), 2, 0 } },
 		RIME = { Trail = "Ice", Mote = { rgb(190, 236, 255), 3, 14 } },
-		LIN = { Trail = "Charm", Mote = { rgb(246, 132, 178), 2, 5 } },
+		SUMI = { Trail = "Thread", Mote = { GOLD, 2, 4 } },
 		TINK = { Trail = "Piston", Mote = { rgb(246, 136, 58), 3, 24 } },
 		AUREL = { Trail = "Sword", Mote = { GOLD, 2, -6 } },
 		PIP = { Trail = "Ink", Mote = { rgb(96, 62, 150), 3, 34 } },
@@ -73,6 +74,10 @@ return {
 		KAGE = { Trail = "Twin", Mote = { rgb(132, 72, 196), 2, -8 } },
 		VESPER = { Trail = "Knives", Mote = { rgb(214, 222, 236), 1, 0 } },
 	},
+	-- bodies that are nobody's (client/Partner): the second body stands Ahead studs in front until someone is caught; the
+	-- giant hand hangs Lift studs up at HandScale times a fighter's pixels, opens for Open seconds and drops in Fall
+	Partner = { Ahead = 5.2, Depth = 0.55, Glints = 10, HandScale = 2, HandDepth = 0.64, Lift = 4, Open = 0.1, Fall = 0.1 },
+	Squash = { HandPress = { Time = 0.42, H = 0.34, W = 1.35 } }, -- UltLook -> squashed flat: how low, how wide, and back up over Time
 	Move = {
 		Dust = DUST,
 		Dash = { "DashDust", 1, 18 }, Jump = { "JumpDust", 1, 18 }, Land = { "LandRing", 1, 20 }, HardLand = { "LandRing", 2, 16 },

@@ -39,7 +39,7 @@ def asset_map():
         m[por.group(1)] = os.path.join(ROOT, "assets", "duels", "portraits.png")
     for n, ids in re.findall(r"\[(\d+)\] = \{ Sheets = \{ ([\d, ]+) \}(?:, New = \{ [\d, ]+ \})? \}", cfg):
         for k, sid in enumerate(ids.split(","), start=1):
-            m[sid.strip()] = os.path.join(ROOT, "assets", "duels", "v2", f"fighter_{int(n):02d}_{k}.png")
+            m[sid.strip() if sid.strip() != "0" else str(980000 + int(n) + 100 * (k - 1))] = os.path.join(ROOT, "assets", "duels", "v2", f"fighter_{int(n):02d}_{k}.png")
     for n, ids in re.findall(r"\[(\d+)\] = \{ Sheets = \{ [\d, ]+ \}, New = \{ ([\d, ]+) \} \}", cfg):
         for k, sid in enumerate(ids.split(","), start=1):  # (not uploaded yet: the scenes put 980000 + n there, + 100 for the second)
             m[sid.strip() if sid.strip() != "0" else str(980000 + int(n) + 100 * (k - 1))] = os.path.join(ROOT, "assets", "duels", "v2", f"fighter_{int(n):02d}_new_{k}.png")

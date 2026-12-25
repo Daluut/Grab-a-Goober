@@ -28,6 +28,8 @@ local Scenes = require(script.Parent:WaitForChild("Scenes"))
 local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 local FxConfig = require(RS.Duels:WaitForChild("FxConfig"))
 local FxPool = require(script.Parent:WaitForChild("FxPool"))
+local FighterView = require(script.Parent:WaitForChild("FighterView"))
+local Partner = require(script.Parent:WaitForChild("Partner"))
 local HitFx = require(script.Parent:WaitForChild("HitFx"))
 local MoveFx = require(script.Parent:WaitForChild("MoveFx"))
 
@@ -176,6 +178,14 @@ local PATTERNS = {
 		f.BackgroundColor3 = i % 3 == 0 and c2 or c1
 		f.BackgroundTransparency = 0.15
 	end },
+	Heart = { 12, function(f, i, k, t, c1, c2)
+		local beat = 1 + 0.25 * math.max(0, math.sin(t * 9 + i))
+		f.Position = UDim2.fromScale(0.08 + ((i - 1) % 6) * 0.17, i <= 6 and 0.28 or 0.72)
+		f.Size = UDim2.fromScale(0.05 * beat, 0.09 * beat)
+		f.Rotation = 45
+		f.BackgroundColor3 = i % 2 == 0 and c1 or c2
+		f.BackgroundTransparency = 0.2
+	end },
 	Bell = { 10, function(f, i, k, t, c1, c2)
 		local g = (t * 1.2 + k) % 1
 		f.Position = UDim2.fromScale(0.5, 0.5)
@@ -300,7 +310,7 @@ local MOTION = {
 Fx.UltMotion = {
 	Claws = { "strike", 9, 0.16 }, Bolt = { "strike", 9, 0.16 }, Palm = { "burst", 12, 0.1 }, Leaf = { "orbit", 16, 0.07 },
 	Cleave = { "burst", 8, 0.14 }, Scroll = { "rise", 12, 0.09 }, Lantern = { "rise", 10, 0.11 }, Glitch = { "jitter", 14, 0.09 },
-	Frost = { "close", 12, 0.11 }, Bell = { "burst", 9, 0.12 }, Gear = { "orbit", 10, 0.11 }, Dawn = { "burst", 10, 0.12 },
+	Frost = { "close", 12, 0.11 }, Bell = { "burst", 9, 0.12 }, Heart = { "orbit", 12, 0.1 }, Gear = { "orbit", 10, 0.11 }, Dawn = { "burst", 10, 0.12 },
 	Ink = { "jitter", 12, 0.1 }, Quake = { "erupt", 12, 0.12 }, Iai = { "fast", 5, 0.18 }, Shadow = { "close", 14, 0.09 },
 	Cards = { "stream", 16, 0.08 },
 }
@@ -485,6 +495,12 @@ Fx.UltLooks = {
 	ForgeSwing = { { "Slash", UC.Fire, 0, 0.6, 2, 20 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
 	ForgeRise = { { "SlashUp", UC.Fire, 0, 0.8, 2, 20 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
 	GateBreak = { { "Stones", UC.Stone, 0, 0, 3, 9, true }, { "Planks", UC.Door, 0, 0, 3, 9, true }, { "Inferno", UC.Fire, 0, 1.2, 2, 13 }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
+	-- SUMI and ODETTE: every blow from both sides at once; the hand that comes down, and the heart
+	TwinPalm = { { "Burst", UC.Gold, 0, 0.6, 2, 20 }, { "Ring", UC.Red, 0, 0.6, 1, 20 } },
+	TwinKick = { { "XSlash", UC.Red, 0, 0.8, 2, 20 }, { "Burst", UC.Gold, 0, 0.6, 1, 22 } },
+	TwinFall = { { "XSlash", UC.Red, 0, 0.6, 3, 16 }, { "HeartBurst", UC.Gold, 0, 0.8, 3, 13 }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
+	HandPress = { { "RingBig", UC.Gold, 0, 0.4, 1, 18, true }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
+	HeartBlast = { { "HeartBurst", UC.Gold, 0, 0.6, 2, 15 }, { "Ring", UC.Red, 0, 0.6, 1, 18 } },
 	-- the abilities'
 	Roar = { { "Ring", UC.Ice, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0, 1, 16 } },
 	PalmPink = { { "Hand", UC.Pink, 0, 0.6, 2, 14 }, { "Ring", UC.Pink, 0, 0.6, 1, 18 } },
@@ -497,6 +513,7 @@ Fx.UltShots = {
 	Ink = { "Orb", UC.Ink, 2, 14 }, Blast = { "Bolt", UC.Elec, 2, 20 }, Charm = { "Orb", UC.Pink, 2, 14 },
 	Pulse = { "Bolt", UC.Elec, 1, 24 }, Seed = { "Seed", UC.Green, 1, 12 }, Lantern = { "Lantern", UC.Lamp, 1, 8 },
 	Gauntlet = { "Gauntlet", UC.Steam, 1, 20 }, String = { "Seed", UC.Red, 1, 20, Thread = true }, -- (Thread: a line back to his hand)
+	HeartBlast = { "HeartBolt", UC.Gold, 1, 16 },
 	IceWave = { "Spikes", UC.Ice, 1, 14, true }, Quake = { "Crack", UC.Earth, 2, 14, true },
 }
 -- the wind-up and follow-through cues (DuelConfig.Ultimates[..].Cues): { At, Fx, Time[, Ahead] } on the attacker.
@@ -542,6 +559,7 @@ Fx.CueLooks = {
 	Leaves = { "Puff", UC.Green, -1.6, 1, 14 }, Embers = { "Burst", UC.Lamp, -1.8, 1, 18 }, VineHook = { "VineHook", UC.Leaf, 0.6, 1, 18 }, Arc = { "SlashUp", UC.Gold, 2.2, 2, 20 }, InkTrail = { "Streak", UC.Ink, 0, 1, 18 },
 	Ignite = { "Inferno", UC.Fire, 0.2, 1, 16 }, Blaze = { "Inferno", UC.Fire, 0.9, 3, 13 },
 	Feathers = { "Feathers", UC.Cream, 0.8, 2, 11 }, Lotus = { "Lotus", UC.Pink, 0.4, 2, 11 }, RedGlint = { "Burst", UC.Red, 0.6, 1, 12 }, Click = { "Burst", UC.Silver, 0.2, 1, 20 }, Shadows = { "Puff", UC.Shadow, 0.2, 2, 14 },
+	HeartGlow = { "HeartBurst", UC.Gold, 0.2, 1, 14 },
 	GateFrame = { "GateFrame", UC.Stone, 0, 3, 14, true }, GateDoors = { "GateDoors", UC.Door, 0, 3, 14, true },
 }
 local ONCE = { RedLine = true, Afterimage = true, Crack = true }
@@ -584,6 +602,7 @@ Fx.HitPitch = HitFx.Pitch
 -- Look -> { shape, colour, fps, "tall" (as high as the place) | "wide" (as wide as it), loops }
 Fx.ZoneLooks = {
 	Seal = { "Seal", UC.Silver, 8, "wide", true }, Static = { "Static", UC.Elec, 14, "wide", true }, Puddle = { "Puddle", UC.Ink, 6, "wide", true },
+	GiantHand = { "Hand", UC.Cream, 9, "wide" }, -- (until the drawn hand is uploaded: Partner.Hand)
 	IceWall = { "Wall", UC.Ice, 8, "tall", true }, Vine = { "Vine", UC.Green, 16, "tall" }, Roots = { "Spikes", UC.Green, 14, "wide" }, Fire = { "Fire", UC.Fire, 9, "wide", true },
 }
 local zoneGuis = {}
@@ -600,6 +619,13 @@ function stepZones()
 			local size = N * P * scale
 			local at = Vector3.new(z.Position.X, z.Position.Y - (z:GetAttribute("Height") or 4) / 2 + size / 2 - P * scale, 0)
 			g = { At = at, Look = look, Sprung = z:GetAttribute("SprungAt") or 0, Wall = z:GetAttribute("Wall") }
+			local owner = look == Fx.ZoneLooks.GiantHand and MatchLink.Fighter(z:GetAttribute("Slot") or 0)
+			local view = owner and FighterView.Of(owner)
+			if view and Partner.Hand(z, view.Set) then
+				zoneGuis[z] = g
+				UISound.Play("Seal")
+				continue
+			end
 			g.Board = FxPool.Play(at, look[1], look[2], { Loop = look[5], Fps = look[3], Scale = scale, Mirror = (z:GetAttribute("Face") or 1) < 0 })
 			zoneGuis[z] = g
 			UISound.Play(g.Wall and "Ice" or "Seal")
@@ -608,7 +634,7 @@ function stepZones()
 			local left = (z:GetAttribute("Until") or 0) - t
 			-- not live yet, or about to go: it blinks
 			local faint = t < (z:GetAttribute("ArmAt") or 0) or (g.Look[5] and left < 0.6)
-			if g.Look[5] and g.Board.Fx then
+			if g.Look[5] and g.Board and g.Board.Fx then
 				g.Board.Gui.Enabled = not faint or math.floor(t * 12) % 2 == 0
 			end
 			local sprung = z:GetAttribute("SprungAt") or 0
@@ -666,6 +692,7 @@ function Fx.Step(now, dt, views)
 		if pos then
 			HitFx.Step(model, s.Hits, pos, views, shakePx)
 			MoveFx.Step(model, s.Moves, pos, view, now, shakePx)
+			Partner.Step(model, view)
 			local ko = model:GetAttribute("Action") == "ko"
 			if ko and not s.Ko then
 				ArenaView.React("Ko", pos.X)
@@ -856,6 +883,7 @@ function Fx.Step(now, dt, views)
 		end
 	end
 	stepZones()
+	Partner.StepHands()
 	stepCut(now)
 	PixelFx.Step(now)
 	-- camera shake, in whole art pixels

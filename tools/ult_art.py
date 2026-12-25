@@ -31,7 +31,6 @@ FW, FH, FOOT, CENTER = V.FW, V.FH, V.FOOT, V.CENTER
 JOBS = {
 	"02_volt": ["ult_power"],  # braced, then charged with lightning (the ultimate's wind-up)
 	"01_kodi": ["ult_claws"],  # feral stance, then the double-claw swipe
-	"10_lin": ["ult_palm"],  # palm drawn back, the palm strike, recovery
 }
 
 

@@ -102,7 +102,11 @@ local function trimOf(body) -- the balance trim of this body's fighter (DuelConf
 end
 -- the older checks were written against the original fighter art: real uploaded new-art sheets are put aside
 -- here and checked on their own in the NEW SPRITE FORMAT block
-local REAL_V2 = DuelConfig.Art.V2
+local REAL_V2 = table.clone(DuelConfig.Art.V2)
+check(#DuelConfig.Art.V2[10].Sheets == 4, "SUMI: an id slot for each of her four sheets")
+if DuelConfig.Art.V2[10].Sheets[1] == 0 then -- (made-up ids only until the real ones are set: her art is checked all the same)
+	REAL_V2[10] = { Sheets = { 980010, 980110, 980210, 980310 } }
+end
 DuelConfig.Art.V2 = {}
 -- ROBUX IDS: the real ones the owner created are whole numbers, and nothing has a price written in code (Roblox
 -- gives it). The rest of the run is about what the game does before and after an id is set up, so (test only)
@@ -3633,6 +3637,29 @@ do
 		DuelConfig.Art.V2[n] = nil
 		SpriteSet.Reset()
 	end
+	do -- SUMI: all of hers on the base sheets
+		DuelConfig.Art.V2[10] = { Sheets = { 0, 0, 0, 0 } }
+		SpriteSet.Reset()
+		check(SpriteSet.For(10).V == 1, "SUMI's sheets not uploaded: the old art of the slot, never a hole")
+		DuelConfig.Art.V2[10] = { Sheets = { 980010, 980110, 980210, 980310 } }
+		SpriteSet.Reset()
+		local set, U = SpriteSet.For(10), DuelConfig.Ultimates.SUMI
+		local list = env.require(RS.Duels.Abilities).List.SUMI
+		local function starts(def, frame, t)
+			for k = 1, frame - 1 do t += def.Durations[k] end
+			return t
+		end
+		check(set.V == 2 and #set.Anims.idleA.Frames == 24, "SUMI uploaded: her own drawings, 24 frames of idle")
+		check(math.abs(starts(set.Anims.special1, 6, 0) - (list.Q.Steps[1].At + list.Q.Steps[1].Zone.Arm)) < 0.011, "SUMI: her arm comes down as the hand lands")
+		check(math.abs(starts(set.Anims.special2, 5, 0) - list.E.Steps[1].At) < 0.011, "SUMI: the blast leaves on its own drawing")
+		for i, frame in ipairs({ 1, 3, 7 }) do
+			check(math.abs(starts(set.Anims.ult_loop, frame, U.Startup) - U.Steps[i].At) < 0.011, "SUMI: ultimate blow " .. i .. " lands on its own drawing")
+		end
+		check(math.abs(SpriteSet.Length(set.Anims.ult_start) - U.Startup) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_loop) - U.Active) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_end) - U.Recovery) < 0.002 and math.abs(SpriteSet.Length(set.Anims.partner) - U.Active) < 0.002, "SUMI's ultimate lasts as long as the move, and so does the doll's")
+		check(SpriteSet.Length(set.Anims.intro) <= DuelConfig.Rounds.EntranceTime - DuelConfig.Entrances.Stagger + 1e-6, "SUMI's entrance fits before ROUND 1")
+		DuelConfig.Art.V2[10] = nil
+		SpriteSet.Reset()
+	end
 	SpriteSet.Sheet2.Fighters[3] = fake
 	SpriteSet.Reset()
 	do -- VOLT's first strips
@@ -4731,7 +4758,7 @@ do
 	check(DuelConfig.Moves.Dash == nil and DuelConfig.Moves.Wave == nil and DuelConfig.Moves.Rise ~= nil, "the shared dash and wave are gone; RISE stays as Knockout's recovery")
 	-- the brief's names, Q then E
 	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "VINE HOOK|STAFF VAULT", BRAKKA = "FULL CARVE|SPARK DRAG", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
-		MARLO = "FIRESTARTER|CURB SLIDE", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING DIVE|FEATHER GUARD", PIP = "INKBLOT|CHAPTER RUSH",
+		MARLO = "FIRESTARTER|CURB SLIDE", NYX = "SIGNAL PULSE|STATIC HOP", SUMI = "THE HAND|HEART BLAST", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING DIVE|FEATHER GUARD", PIP = "INKBLOT|CHAPTER RUSH",
 		GRIMHOLD = "THE ANVIL|GATEBREAKER", TESSHIN = "LATE CUT|RED STRING", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
 	local named = true
 	for _, r in ipairs(DuelConfig.Roster) do
@@ -4957,19 +4984,22 @@ do
 	E.__STEP(0.2)
 	check(hx(rme) < -5 and #zones() == 1, "STATIC HOP: back, with a live wire where NYX stood")
 	-- PROJECTILES: a charm eats one, a cut stops one, a wall breaks one
-	fresh("LIN", 12)
+	fresh("SUMI", 12)
 	foe:SetAttribute("FighterId", ID.NYX)
-	CombatS.Special(me, 1, 1)
+	local eater = MovesS.Get("E_SUMI").Steps[1].Shot.Shot -- (nobody's shot eats another now that LIN rests: lent to the blast)
+	eater.Eats = 1
+	CombatS.Special(me, 2, 1)
 	CombatS.Special(foe, 1, -1)
 	E.__STEP(0.55)
-	check(me:GetAttribute("Health") == CB.MaxHealth, "CHARM TOSS eats the shot coming the other way")
+	check(me:GetAttribute("Health") == CB.MaxHealth, "a shot with Eats eats the shot coming the other way")
+	eater.Eats = nil
 	E.__STEP(0.4)
 	check(lost() > 0, "and flies on")
-	fresh("LIN", 6)
+	fresh("GRIMHOLD", 6)
 	foe:SetAttribute("FighterId", ID.NYX)
 	CombatS.Special(foe, 1, -1)
 	E.__STEP(0.12)
-	CombatS.Special(me, 2, 1)
+	CombatS.Special(me, 1, 1)
 	E.__STEP(0.2)
 	check(me:GetAttribute("Health") == CB.MaxHealth and (me:GetAttribute("CutAt") or 0) > 0, "a counter cuts a projectile out of the air")
 	-- TESSHIN: his cuts land late, and only on the one they were meant for
@@ -5039,24 +5069,6 @@ do
 	check(me:GetAttribute("Health") == CB.MaxHealth, "and a strike does not reach through it")
 	E.__STEP(1.4)
 	check(#zones() == 0, "it stands for two seconds")
-	-- COUNTERS
-	for _, who in ipairs({ "LIN" }) do
-		fresh(who, 2)
-		CombatS.Attack(foe, -1)
-		E.__STEP(0.02)
-		CombatS.Special(me, 2, 1)
-		E.__STEP(0.25)
-		check(me:GetAttribute("Health") == CB.MaxHealth and lost() >= 12 and (me:GetAttribute("CounterAt") or 0) > 0, who .. "'s counter turns a jab round (" .. lost() .. ")")
-		fresh(who, 2)
-		CombatS.Special(me, 2, 1)
-		E.__STEP(0.5)
-		CombatS.Attack(foe, -1)
-		E.__STEP(0.12)
-		check(me:GetAttribute("Health") < CB.MaxHealth and lost() == 0, who .. "'s counter leaves them open when nobody swings")
-		fresh(who, 2)
-		CombatS.Special(me, 2, 1)
-		check(not AbilityS.Countered(foe, me, -1, { Throw = true }) and not AbilityS.Countered(foe, me, -1, { UltStep = true }), "grabs and ultimates are not countered")
-	end
 	-- CHARGE: longer = harder; the server times it, and lets go by itself
 	local function punch(hold)
 		fresh("TINK", 2.6)
@@ -5106,6 +5118,62 @@ do
 	end
 	check(n == 3, "KNIFE FAN: three knives spread out (" .. n .. ")")
 	E.__STEP(1)
+	-- SUMI: the hand comes down where they stand and flattens them; the doll's blast throws them; the doll grows and helps
+	do
+		local list = env.require(RS.Duels.Abilities).List.SUMI
+		local z = list.Q.Steps[1].Zone
+		for _, gap in ipairs({ 3, 8.5 }) do
+			fresh("SUMI", gap)
+			CombatS.Special(me, 1, 1)
+			E.__STEP(list.Q.Steps[1].At + 0.06)
+			local hand = E.workspace.DuelZones:FindFirstChild("Zone")
+			check(hand and math.abs(hand.Position.X - rfoe.Position.X) < 0.4 and hand:GetAttribute("Look") == "GiantHand" and lost() == 0, "THE HAND: it hangs over them, " .. gap .. " studs away, and has not fallen yet")
+			E.__STEP(z.Arm + 0.06)
+			local first = lost()
+			check(first >= 13 and first <= 16 and foe:GetAttribute("UltLook") == "HandPress", "...and comes down: squashed (" .. lost() .. ")")
+			E.__STEP(0.5)
+			check(lost() == first, "...once")
+		end
+		fresh("SUMI", 8)
+		CombatS.Special(me, 1, 1)
+		E.__STEP(list.Q.Steps[1].At + 0.06)
+		at(rfoe, hx(rfoe) + 5)
+		E.__STEP(0.7)
+		check(lost() == 0, "...but whoever steps away in time is safe")
+		fresh("SUMI", 5)
+		CombatS.Special(me, 2, 1)
+		E.__STEP(list.E.Steps[1].At + 0.3)
+		check(lost() >= 11 and foe:GetAttribute("UltLook") == "HeartBlast", "HEART BLAST: the doll's heart hits (" .. lost() .. ")")
+		fresh("SUMI", 18)
+		CombatS.Special(me, 2, 1)
+		E.__STEP(1.1)
+		check(lost() == 0, "...and does not cross the whole stage")
+		local line, u = MovesS.Cine("Ult_SUMI"), DuelConfig.Ultimates.SUMI
+		check(#line.Beats == 2 and line.Blows[3].Info.Final and MovesS.CineAge("Ult_SUMI", line.FinalAt) == u.Steps[3].At, "ODETTE AWAKENS: two blows from both sides, and the one that ends it")
+		-- the second body: a frame of the doll for each of hers, on the far side, facing back; gone when it is over
+		local Pt, FxPoolC = env.require(cfolder.Partner), env.require(cfolder.FxPool)
+		local was = DuelConfig.Art.V2
+		DuelConfig.Art.V2 = REAL_V2
+		SpriteSetS.Reset()
+		local set = SpriteSetS.For(10)
+		check(set.Anims.partner and #set.Anims.partner.Frames == #set.Anims.ult_loop.Frames and set.Anims.giant_hand, "her sheets hold the grown doll and the giant hand")
+		fresh("SUMI", 2.6)
+		local view = { Set = set, Face = 1, Root = rme, LastV2 = { set.Anims.ult_loop, 3 } }
+		me:SetAttribute("Action", "cine")
+		me:SetAttribute("CineWith", foe:GetAttribute("Slot"))
+		foe:SetAttribute("HoldX", rme.Position.X + 2.6)
+		Pt.Step(me, view)
+		local b = Pt.Bodies[me]
+		check(b and b.X > rme.Position.X + 2 and b.Body.Gui.Enabled and b.Body.Image.ImageRectSize.X < 0, "ODETTE stands on the other side of them, facing SUMI")
+		view.LastV2 = { set.Anims.ult_end, 1 }
+		Pt.Step(me, view)
+		check(Pt.Bodies[me] == nil and not b.Body.Gui.Enabled, "...and is small again when it is over")
+		DuelConfig.Art.V2 = was
+		SpriteSetS.Reset()
+		foe:SetAttribute("HoldX", nil)
+		me:SetAttribute("CineWith", nil)
+		me:SetAttribute("Action", "idle")
+	end
 	-- GRIMHOLD: an anvil that hits back, a ram that carries them along, and a gate that shuts and breaks
 	do
 		local list = env.require(RS.Duels.Abilities).List.GRIMHOLD
@@ -5284,7 +5352,7 @@ do
 	check(math.abs(hum.WalkSpeed - DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(ID.TINK, "Speed") * 0.5) < 0.01, "client: slowed, you walk at half speed (" .. hum.WalkSpeed .. ")")
 	-- CPU: uses each ability where it makes sense
 	check(SparringS.Fits(ID.VOLT, 2, 8, false, false) and not SparringS.Fits(ID.VOLT, 2, 2, false, false), "CPU: the beam from afar, not up close")
-	check(not SparringS.Fits(ID.LIN, 2, 2, false, false) and SparringS.Fits(ID.LIN, 2, 2, false, true), "CPU: a counter only in answer to an attack")
+	check(not SparringS.Fits(ID.GRIMHOLD, 1, 2, false, false) and SparringS.Fits(ID.GRIMHOLD, 1, 2, false, true), "CPU: a counter only in answer to an attack")
 	check(SparringS.Fits(ID.BRAKKA, 2, 4, true, false) and not SparringS.Fits(ID.BRAKKA, 2, 4, false, false), "CPU: the anti-air for someone in the air")
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
@@ -7158,12 +7226,16 @@ do
 	local names = {}
 	for _, r in ipairs(DuelConfig.Roster) do
 		names[r.Name] = true
-		for _, gone in ipairs({ "KAZE", "HOKU", "HAYATE" }) do
+		for _, gone in ipairs({ "KAZE", "HOKU", "HAYATE", "LIN BRINGS", "LIN'S" }) do
 			check(not string.find(string.upper(r.Lore), gone, 1, true), r.Name .. "'s story no longer mentions " .. gone)
 		end
 		check(EndingsM[r.Name] ~= nil and r.Kit.UltFx ~= nil, r.Name .. " has an ending and an ultimate look")
 	end
 	check(not names.KAZE and not names.HOKU and not names.HAYATE and DuelConfig.Roster[1].Name == "KODI" and DuelConfig.Roster[9].Name == "RIME" and #DuelConfig.Roster == 17, "KODI holds slot 1 and RIME slot 9")
+	local mig2 = PG.Clean({ Mastery = { LIN = 12 }, Stats = { Played = { LIN = 4 } }, Endings = { LIN = true } })
+	check(mig2.Mastery.SUMI == 12 and mig2.Mastery.LIN == nil and mig2.Stats.Played.SUMI == 4 and mig2.Endings.SUMI == true, "old LIN progress moves to SUMI")
+	local R = DuelConfig.Reserve.LIN
+	check(not names.LIN and DuelConfig.Roster[10].Name == "SUMI" and R.Entry.Name == "LIN" and R.Sheets[1] > 0 and R.Abilities.Q and R.Abilities.E and R.Ultimate and #R.Ending.Lines == 3, "SUMI holds slot 10; LIN waits in the reserve with her moves, art and ending")
 	check(DuelConfig.Reserve.HAYATE.Entry.Name == "HAYATE" and DuelConfig.Reserve.HAYATE.Sheet > 0, "HAYATE waits in the reserve with his art, for a future release")
 	local junk = PG.Clean({ Stats = { Played = { KODI = 3, NOPE = 9 }, BestCombo = -4, Streak = 2, BestStreak = 1 }, Endings = { KODI = true, VOLT = "yes", NOPE = true }, Ach = { FirstWin = true, Fake = true } })
 	check(junk.Stats.Played.KODI == 3 and junk.Stats.Played.NOPE == nil and junk.Stats.BestCombo == 0 and junk.Stats.BestStreak == 2, "saved stats are checked (names, ranges, best streak never below the current one)")
