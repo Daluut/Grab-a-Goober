@@ -142,7 +142,7 @@ local function build(P, screen, router)
 	local say = Kit.make("Frame", { Name = "MoveSays", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.05, Visible = false, ZIndex = 6 }, P.F)
 	Kit.make("UIStroke", { Color = C.Gold, Thickness = 2 }, say)
 	P:Put(say, function(W, H)
-		return rx(W), my(H) - 66, RIGHT, 60
+		return rx(W), my(H) - 80, RIGHT, 74 -- (three lines on the smallest phone)
 	end)
 	local sayText = P:Text(say, { Name = "Line", Text = "", TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6 }, 14, function(W, H)
 		return 10, 0, W - 20, H

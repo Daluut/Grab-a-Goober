@@ -3494,7 +3494,7 @@ DuelConfig.Roster = {
 		Lore = "Guards the frozen road to the shrine with a sword of ice that never melts. Every fighter here walked past RIME except KAGE, so RIME came down to find out how, and to keep KODI off the glacier." },
 	-- slot 10: SUMI since C208. LIN left the roster; everything of hers waits in DuelConfig.Reserve, and
 	-- Progression.Renamed carries saved LIN progress to SUMI.
-	{ Name = "SUMI", Title = "Red Puppeteer", Style = "Palms, kicks and a doll", Accent = rgb(206, 44, 62),
+	{ Name = "SUMI", Title = "Red Puppeteer", Style = "Puppetry", Accent = rgb(206, 44, 62),
 		Kit = { Ult = "ODETTE AWAKENS" },
 		Lore = "The last of a family of doll makers. ODETTE, porcelain with a clockwork heart, was her grandmother's finest, and has not been wound in forty years. She moves anyway. SUMI wants the wish to ask her why." },
 	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Accent = rgb(200, 130, 60),
@@ -3564,6 +3564,7 @@ end
 -- which cannot be blocked but can be dodged, jumped or outranged. Once it connects the ultimate scene plays
 -- (DuelConfig.UltCine) with these animations, and the last step's numbers are its final blow; a miss gives half
 -- of the meter back. The other steps set the poses, and the damage of all of them is the scene's damage.
+-- Text = what it does, in one short line (character select, move list).
 -- Steps (each At = seconds from the press):
 --   Hit   = a blow in front: tested over Window (default 0.08) until it connects; Reach / Height like any move
 --   Shot  = a projectile: Speed, Range, Radius; Ground = it runs along the floor (jump it); Look = how it is drawn
@@ -3576,19 +3577,22 @@ end
 -- at Startup. Stop = the rush ends this far in front of a foe on the ground, so it never runs past someone close
 -- before the blow comes out (without it: straight through). Cues = { { At, Fx, Time } }: effects the clients draw on the attacker (Fx.UltCue).
 DuelConfig.Ultimates = {
-	KODI = { Startup = 0.45, Active = 1.2, Recovery = 0.6, Drive = { { 0.45, 0.75, 3 } },
+	KODI = { Text = "Calls the winter bear: three claw blows, each bigger",
+		Startup = 0.45, Active = 1.2, Recovery = 0.6, Drive = { { 0.45, 0.75, 3 } },
 		Cues = { { At = 0, Fx = "IceClaws", Time = 0.45 } },
 		Steps = {
 			{ At = 0.45, Hit = { Reach = 3.6, Height = 3.6, Damage = 10, Knock = 3, HitStun = 0.5, Look = "Claw" } },
 			{ At = 0.75, Hit = { Reach = 3.6, Height = 4, Damage = 8, Knock = 2, KnockUp = 10, HitStun = 0.55, Look = "Claw" } },
 			{ At = 1.05, Hit = { Reach = 3.8, Height = 4.5, Damage = 16, Knock = 16, KnockUp = 8, HitStun = 0.75, Final = true, Look = "ClawBig" } },
 		} },
-	VOLT = { Startup = 0.7, Active = 0.5, Recovery = 0.8, Drive = { { 0.7, 0.96, 6 } }, Stop = 1.7,
+	VOLT = { Text = "Charges up, then lands one huge electric punch",
+		Startup = 0.7, Active = 0.5, Recovery = 0.8, Drive = { { 0.7, 0.96, 6 } }, Stop = 1.7,
 		Cues = { { At = 0, Fx = "Charge", Time = 0.7 } },
 		Steps = {
 			{ At = 0.96, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 30, Knock = 18, KnockUp = 12, HitStun = 0.75, Final = true, Look = "Shock" } },
 		} },
-	GANTO = { Startup = 0.55, Active = 0.85, Recovery = 0.6, Drive = { { 0.55, 1.09, 2 } },
+	GANTO = { Text = "A blur of palms, then one that sends them flying",
+		Startup = 0.55, Active = 0.85, Recovery = 0.6, Drive = { { 0.55, 1.09, 2 } },
 		Cues = { { At = 0, Fx = "Prayer", Time = 0.55 } },
 		Steps = {
 			{ At = 0.6, Hit = { Reach = 3.4, Height = 3.6, Damage = 6, Knock = 2, HitStun = 0.38, Look = "Palm" } },
@@ -3597,7 +3601,8 @@ DuelConfig.Ultimates = {
 			{ At = 1.09, Hit = { Reach = 3.6, Height = 3.6, Damage = 16, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "PalmBig" } },
 		} },
 	-- two swings of the hooked staff, then he drives it into the floor and a whole tree comes up under them
-	ODO = { Startup = 0.48, Active = 1, Recovery = 0.6, Drive = { { 0.42, 0.56, 2.4 }, { 0.66, 0.78, 0.8 }, { 0.96, 1.1, 0.8 } },
+	ODO = { Text = "Two staff swings, then a tree bursts up under them",
+		Startup = 0.48, Active = 1, Recovery = 0.6, Drive = { { 0.42, 0.56, 2.4 }, { 0.66, 0.78, 0.8 }, { 0.96, 1.1, 0.8 } },
 		Cues = { { At = 0.2, Fx = "Leaves", Time = 0.1 }, { At = 1.1, Fx = "Crack", Time = 0.1, Ahead = 2.4 } },
 		Steps = {
 			{ At = 0.54, Window = 0.1, Hit = { Reach = 4.3, Height = 4, Damage = 8, Knock = 2, HitStun = 0.5, Look = "Leaf" } },
@@ -3606,40 +3611,46 @@ DuelConfig.Ultimates = {
 		} },
 	-- the blade glows hot: a cut across, a cut up as he turns, then he leaps and chops, and his grandmother's cleaver,
 	-- the size of a house, comes down where he strikes
-	BRAKKA = { Startup = 0.48, Active = 1, Recovery = 0.6, Drive = { { 0.42, 0.54, 2.4 }, { 0.66, 0.78, 0.8 }, { 0.92, 1.1, 1 } },
+	BRAKKA = { Text = "Two burning cuts, then a giant cleaver falls",
+		Startup = 0.48, Active = 1, Recovery = 0.6, Drive = { { 0.42, 0.54, 2.4 }, { 0.66, 0.78, 0.8 }, { 0.92, 1.1, 1 } },
 		Cues = { { At = 0.36, Fx = "Embers", Time = 0.1, Ahead = 2.2 }, { At = 1.1, Fx = "Crack", Time = 0.1, Ahead = 2.8 } },
 		Steps = {
 			{ At = 0.54, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 8, Knock = 2, HitStun = 0.5, Look = "HotCut" } },
 			{ At = 0.78, Hit = { Reach = 4.2, Height = 5, Damage = 8, Knock = 2, HitStun = 0.55, Look = "HotCut" } },
 			{ At = 1.1, Window = 0.1, Hit = { Reach = 4.5, Height = 5, Damage = 18, Knock = 14, KnockUp = 14, HitStun = 0.8, Final = true, Look = "Heirloom" } },
 		} },
-	SEIRYU = { Startup = 0.5, Active = 0.9, Recovery = 0.6,
+	SEIRYU = { Text = "Three glowing seals. The last one is the biggest",
+		Startup = 0.5, Active = 0.9, Recovery = 0.6,
 		Steps = {
 			{ At = 0.6, Shot = { Speed = 34, Range = 18, Radius = 1, Damage = 8, Knock = 2, HitStun = 0.45, Look = "Seal" } },
 			{ At = 0.85, Shot = { Speed = 34, Range = 18, Radius = 1, Damage = 8, Knock = 2, HitStun = 0.45, Look = "Seal" } },
 			{ At = 1.1, Shot = { Speed = 34, Range = 18, Radius = 1.2, Damage = 14, Knock = 16, KnockUp = 10, HitStun = 0.75, Final = true, Look = "SealBig" } },
 		} },
 	-- the lantern catches fire in his hand: a burning swing, a punch, and the biggest smash he has
-	MARLO = { Startup = 0.48, Active = 1, Recovery = 0.6, Drive = { { 0.44, 0.58, 1.5 }, { 0.66, 0.78, 0.8 }, { 0.96, 1.1, 0.8 } },
+	MARLO = { Text = "Sets his lantern on fire and smashes them with it",
+		Startup = 0.48, Active = 1, Recovery = 0.6, Drive = { { 0.44, 0.58, 1.5 }, { 0.66, 0.78, 0.8 }, { 0.96, 1.1, 0.8 } },
 		Cues = { { At = 0.22, Fx = "Ignite", Time = 0.1 }, { At = 1.1, Fx = "Blaze", Time = 0.1, Ahead = 3 } },
 		Steps = {
 			{ At = 0.54, Window = 0.1, Hit = { Reach = 4, Height = 4, Damage = 9, Knock = 2, HitStun = 0.5, Look = "Flame" } },
 			{ At = 0.78, Hit = { Reach = 3.6, Height = 3.6, Damage = 7, Knock = 2, HitStun = 0.55, Look = "Punch" } },
 			{ At = 1.1, Window = 0.1, Hit = { Reach = 4.2, Height = 5, Damage = 18, Knock = 18, KnockUp = 15, HitStun = 0.8, Final = true, Look = "Inferno" } },
 		} },
-	NYX = { Startup = 0.55, Active = 0.4, Recovery = 0.55,
+	NYX = { Text = "Overloads his gloves for one short, massive blast",
+		Startup = 0.55, Active = 0.4, Recovery = 0.55,
 		Cues = { { At = 0, Fx = "GloveCharge", Time = 0.55 } },
 		Steps = {
 			{ At = 0.63, Shot = { Speed = 40, Range = 11, Radius = 1.3, Damage = 28, Knock = 16, KnockUp = 8, HitStun = 0.7, Final = true, Look = "Blast" } },
 		} },
-	RIME = { Startup = 0.6, Active = 0.5, Recovery = 0.7,
+	RIME = { Text = "A wave of ice that freezes them where they stand",
+		Startup = 0.6, Active = 0.5, Recovery = 0.7,
 		Cues = { { At = 0, Fx = "IceGlow", Time = 0.6 } },
 		Steps = {
 			{ At = 0.6, Shot = { Speed = 30, Range = 14, Radius = 1.1, Damage = 22, Knock = 0, HitStun = 0.7, Freeze = 0.7, Last = true, Look = "IceWave" } },
 		} },
 	-- she lets go of the thread and the doll lands behind them as big as she is (client/Partner.lua): a palm, a kick and
 	-- an axe kick, each from both sides at the same moment. Then ODETTE is small again, in her hands
-	SUMI = { Startup = 0.5, Active = 1.24, Recovery = 0.6, Drive = { { 0.36, 0.5, 4.5 }, { 0.68, 0.78, 0.6 }, { 1.2, 1.42, 0.8 } }, Stop = 1.8,
+	SUMI = { Text = "Odette grows to her size and they strike together",
+		Startup = 0.5, Active = 1.24, Recovery = 0.6, Drive = { { 0.36, 0.5, 4.5 }, { 0.68, 0.78, 0.6 }, { 1.2, 1.42, 0.8 } }, Stop = 1.8,
 		Cues = { { At = 0.24, Fx = "HeartGlow", Time = 0.1, Ahead = 1.4 } },
 		Steps = {
 			{ At = 0.5, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 8, Knock = 1, HitStun = 0.5, Look = "TwinPalm" } },
@@ -3647,7 +3658,8 @@ DuelConfig.Ultimates = {
 			{ At = 1.42, Window = 0.1, Hit = { Reach = 4.6, Height = 5, Damage = 18, Knock = 16, KnockUp = 14, HitStun = 0.8, Final = true, Look = "TwinFall" } },
 		} },
 	-- scrap flies in and locks onto his arm as one giant gauntlet: a swing across, then the smash from above
-	TINK = { Startup = 0.55, Active = 0.8, Recovery = 0.65, Drive = { { 0.5, 0.64, 1.5 }, { 0.95, 1.08, 1 } },
+	TINK = { Text = "Scrap builds a giant gauntlet: a swing and a smash",
+		Startup = 0.55, Active = 0.8, Recovery = 0.65, Drive = { { 0.5, 0.64, 1.5 }, { 0.95, 1.08, 1 } },
 		Cues = { { At = 0, Fx = "Scrap", Time = 0.5 }, { At = 1.08, Fx = "Crack", Time = 0.2, Ahead = 3.2 } },
 		Steps = {
 			{ At = 0.6, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 12, Knock = 2, HitStun = 0.6, Look = "Titan" } },
@@ -3655,21 +3667,24 @@ DuelConfig.Ultimates = {
 		} },
 	-- he kneels, his wings open and the sword catches the sun: two cuts on the wing, then he dives and drives it into the
 	-- floor, and the dawn comes up where it stands
-	AUREL = { Startup = 0.48, Active = 1, Recovery = 0.6, Drive = { { 0.36, 0.54, 6 }, { 0.66, 0.78, 1 }, { 0.92, 1.1, 1 } }, Stop = 1.7,
+	AUREL = { Text = "Two flying cuts, then he dives and brings the dawn",
+		Startup = 0.48, Active = 1, Recovery = 0.6, Drive = { { 0.36, 0.54, 6 }, { 0.66, 0.78, 1 }, { 0.92, 1.1, 1 } }, Stop = 1.7,
 		Cues = { { At = 0.22, Fx = "Feathers", Time = 0.1 }, { At = 1.1, Fx = "Crack", Time = 0.1, Ahead = 2 } },
 		Steps = {
 			{ At = 0.54, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 8, Knock = 2, HitStun = 0.5, Look = "DawnCut" } },
 			{ At = 0.78, Hit = { Reach = 4.2, Height = 5, Damage = 8, Knock = 2, HitStun = 0.55, Look = "DawnCut" } },
 			{ At = 1.1, Window = 0.1, Hit = { Reach = 4.5, Height = 5, Damage = 18, Knock = 14, KnockUp = 14, HitStun = 0.8, Final = true, Look = "Dawn" } },
 		} },
-	PIP = { Startup = 0.5, Active = 0.7, Recovery = 0.8,
+	PIP = { Text = "Splashes them with ink, then a giant hand strikes",
+		Startup = 0.5, Active = 0.7, Recovery = 0.8,
 		Steps = {
 			{ At = 0.58, Shot = { Speed = 30, Range = 16, Radius = 1, Damage = 10, Knock = 0, HitStun = 0.8, Look = "Ink",
 				Then = { Delay = 0.25, Damage = 20, Knock = 18, KnockUp = 12, HitStun = 0.75, Final = true, Look = "InkHand" } } },
 		} },
 	-- the hammer glows: a level swing, a rising one, then the temple gate he broke twenty years ago slams shut on them.
 	-- He leaps, and breaks it again
-	GRIMHOLD = { Startup = 0.48, Active = 1.24, Recovery = 0.6, Drive = { { 0.36, 0.48, 4.5 }, { 0.68, 0.76, 0.6 }, { 1.24, 1.4, 0.8 } }, Stop = 1.8,
+	GRIMHOLD = { Text = "Slams a temple gate shut on them, then breaks it",
+		Startup = 0.48, Active = 1.24, Recovery = 0.6, Drive = { { 0.36, 0.48, 4.5 }, { 0.68, 0.76, 0.6 }, { 1.24, 1.4, 0.8 } }, Stop = 1.8,
 		Cues = { { At = 0.32, Fx = "Embers", Time = 0.1, Ahead = 1.2 }, { At = 0.92, Fx = "GateFrame", Time = 0.2, Ahead = 2.6 }, { At = 0.92, Fx = "GateDoors", Time = 0.2, Ahead = 2.6 } },
 		Steps = {
 			{ At = 0.48, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 8, Knock = 1, HitStun = 0.5, Look = "ForgeSwing" } },
@@ -3678,7 +3693,8 @@ DuelConfig.Ultimates = {
 		} },
 	-- he kneels, the thread wakes, his eyes go red: three cuts, then he turns his back and puts the sword away.
 	-- The last one opens on the click
-	TESSHIN = { Startup = 0.5, Active = 1.2, Recovery = 0.6, Drive = { { 0.34, 0.5, 6 }, { 0.66, 0.74, 0.6 }, { 0.9, 0.98, 0.6 } }, Stop = 1.7,
+	TESSHIN = { Text = "Three red cuts. The last lands as his sword clicks",
+		Startup = 0.5, Active = 1.2, Recovery = 0.6, Drive = { { 0.34, 0.5, 6 }, { 0.66, 0.74, 0.6 }, { 0.9, 0.98, 0.6 } }, Stop = 1.7,
 		Cues = { { At = 0.2, Fx = "RedGlint", Time = 0.1 }, { At = 0.46, Fx = "RedLine", Time = 0.2 }, { At = 1.54, Fx = "Click", Time = 0.1 } },
 		Steps = {
 			{ At = 0.5, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 6, Knock = 1, HitStun = 0.5, Look = "RedSlash" } },
@@ -3686,12 +3702,14 @@ DuelConfig.Ultimates = {
 			{ At = 0.98, Hit = { Reach = 4.4, Height = 5, Damage = 6, Knock = 1, HitStun = 0.7, Look = "RedFall" } },
 			{ At = 1.54, Window = 0.1, Hit = { Reach = 6, Height = 5, Damage = 16, Knock = 14, KnockUp = 10, HitStun = 0.8, Final = true, Look = "OneBreath" } },
 		} },
-	KAGE = { Startup = 0.4, Active = 0.5, Recovery = 0.6, Drive = { { 0.4, 0.62, 6 } }, Stop = 1.7,
+	KAGE = { Text = "Vanishes, then crosses both blades in one deep cut",
+		Startup = 0.4, Active = 0.5, Recovery = 0.6, Drive = { { 0.4, 0.62, 6 } }, Stop = 1.7,
 		Cues = { { At = 0.4, Fx = "Afterimage", Time = 0.45 } },
 		Steps = {
 			{ At = 0.62, Hit = { Reach = 3.8, Height = 3.6, Damage = 30, Knock = 16, KnockUp = 8, HitStun = 0.72, Final = true, Look = "XSlash" } },
 		} },
-	VESPER = { Startup = 0.4, Active = 1.0, Recovery = 0.6,
+	VESPER = { Text = "Three fast knives, then a big one to finish",
+		Startup = 0.4, Active = 1.0, Recovery = 0.6,
 		Steps = {
 			{ At = 0.5, Shot = { Speed = 44, Range = 18, Radius = 0.8, Damage = 6, Knock = 1, HitStun = 0.45, Look = "Knife" } },
 			{ At = 0.65, Shot = { Speed = 44, Range = 18, Radius = 0.8, Damage = 6, Knock = 1, HitStun = 0.45, Look = "Knife" } },
@@ -3703,7 +3721,7 @@ DuelConfig.Ultimates = {
 -- never shrinks the second palm of one ultimate) and give no meter; the last blow is the ULTIMATE hit (missions,
 -- the big hit-stop)
 for name, u in pairs(DuelConfig.Ultimates) do
-	local m = { Ultimate = true, Unblockable = true, Startup = u.Startup, Active = u.Active, Recovery = u.Recovery, Drive = u.Drive, Stop = u.Stop, Jump = u.Jump,
+	local m = { Ultimate = true, Unblockable = true, Text = u.Text, Startup = u.Startup, Active = u.Active, Recovery = u.Recovery, Drive = u.Drive, Stop = u.Stop, Jump = u.Jump,
 		Steps = u.Steps, Cues = u.Cues or {}, Damage = 0, HitStun = 0, Key = "Ult_" .. name,
 		-- (old-art frames: only used if the v2 art is turned off)
 		Pre = { { "victory", 2 }, { "victory", 3 } }, Hit = { { "attack", 2 }, { "attack", 3 }, { "attack", 4 }, { "dodge", 3 } }, Post = { { "attack", 6 } } }
@@ -36113,7 +36131,7 @@ local function build(P, screen, router)
 	local say = Kit.make("Frame", { Name = "MoveSays", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.05, Visible = false, ZIndex = 6 }, P.F)
 	Kit.make("UIStroke", { Color = C.Gold, Thickness = 2 }, say)
 	P:Put(say, function(W, H)
-		return rx(W), my(H) - 66, RIGHT, 60
+		return rx(W), my(H) - 80, RIGHT, 74 -- (three lines on the smallest phone)
 	end)
 	local sayText = P:Text(say, { Name = "Line", Text = "", TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6 }, 14, function(W, H)
 		return 10, 0, W - 20, H
@@ -51387,6 +51405,10 @@ end
 check(ss.Info.Ability1.AbilityName.Text == r2.Kit.S1Name and ss.Info.Ability3.AbilityName.Text == r2.Kit.Ult and ss.Info.Ability1.Key.Label.Text == "Q", "ability and ultimate previews with the player's keys")
 ss.Info.Ability2.Activated:Fire()
 E.__STEP(0.05)
+for n, r in ipairs(DuelConfig.Roster) do
+	local u = env.require(RS.Duels.Moves).Get("Ult_" .. r.Name)
+	check(type(u.Text) == "string" and #u.Text >= 20 and #u.Text <= 52 and u.Text:sub(-1) ~= ".", r.Name .. "'s ultimate says what it does, in one short line")
+end
 check(ss.Info.Ability2:GetAttribute("Focus") and sel.PreviewSlot == 2 and ss.Info.MoveType.Visible and ss.Info.MoveText.Text ~= "" and not ss.Info.Rival.Visible, "choosing an ability previews it and says what it does")
 do -- hovering a fighter: their winning pose, held on its last frame, then idle
 	local c0 = sel.Cursor

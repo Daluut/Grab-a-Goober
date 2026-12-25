@@ -70,6 +70,19 @@ local function touchDevice(dev)
 		go(name)
 		E.__STEP(name == "Credits" and 6 or 0.8)
 		shot(dev[4] .. name:lower())
+		if name == "Select" then -- (a move tapped: what it does; TESSHIN's ultimate has the longest line)
+			local pageS = MenuS.Screens.Select
+			pageS:SetCursor(15)
+			E.__STEP(0.3)
+			for _, b in ipairs(p1.PlayerGui.DuelMenu:GetDescendants()) do
+				if b.Name == "Btn_MOVE3" then
+					b.Activated:Fire()
+				end
+			end
+			E.__STEP(0.3)
+			shot(dev[4] .. "select_ult")
+			pageS:SetCursor(1)
+		end
 	end
 	env.require(cfolder.Toast).Show("+150 COINS: MISSION DONE")
 	E.__STEP(0.3)
@@ -478,6 +491,9 @@ scene("select fighters", function()
 		selS:SetCursor(n)
 		E.__STEP(4)
 		shot("81_select_" .. DuelConfig.Roster[n].Name:lower())
+		selS:Preview(3) -- (what the ultimate does)
+		E.__STEP(0.6)
+		shot("81_select_ult_" .. DuelConfig.Roster[n].Name:lower())
 	end
 	selS:SetCursor(18)
 	E.__STEP(1)

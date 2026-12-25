@@ -1975,6 +1975,10 @@ end
 check(ss.Info.Ability1.AbilityName.Text == r2.Kit.S1Name and ss.Info.Ability3.AbilityName.Text == r2.Kit.Ult and ss.Info.Ability1.Key.Label.Text == "Q", "ability and ultimate previews with the player's keys")
 ss.Info.Ability2.Activated:Fire()
 E.__STEP(0.05)
+for n, r in ipairs(DuelConfig.Roster) do
+	local u = env.require(RS.Duels.Moves).Get("Ult_" .. r.Name)
+	check(type(u.Text) == "string" and #u.Text >= 20 and #u.Text <= 52 and u.Text:sub(-1) ~= ".", r.Name .. "'s ultimate says what it does, in one short line")
+end
 check(ss.Info.Ability2:GetAttribute("Focus") and sel.PreviewSlot == 2 and ss.Info.MoveType.Visible and ss.Info.MoveText.Text ~= "" and not ss.Info.Rival.Visible, "choosing an ability previews it and says what it does")
 do -- hovering a fighter: their winning pose, held on its last frame, then idle
 	local c0 = sel.Cursor
