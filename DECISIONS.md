@@ -100,3 +100,9 @@ Newest screens at the bottom. Each one can be undone; the last words of an entry
 - A fighter's pixel is drawn 3, 4, 5 or 6 pixels wide, never in between, so a zoom is a step, not a glide.
 - The damage numbers behind our words are left out of the picture; everything else is as the game drew it. The computer is always labelled CPU.
 - Words the owner would seem to say are only what the owner wrote in the brief (a CS student who made this game).
+
+## SUMI and ODETTE
+- LIN's progress (mastery, wins, ending) goes to SUMI, as HAYATE's went to RIME. The PLUM BLOSSOM skin keeps its id, so whoever owns it still does; it has no art for SUMI yet and skins are hidden.
+- THE HAND lands about half a second after she points, where the foe stood: step away and it misses.
+- The grown doll is only drawn: the server knows one fighter, and the blows are SUMI's. She can not be hit and does not block the way.
+- HEART BLAST is short and fat, from the chest, so it is nothing like VOLT's beam.

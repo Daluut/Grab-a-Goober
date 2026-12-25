@@ -665,7 +665,7 @@ function DuelConfig.StatMul(fighterId, stat)
 end
 -- BALANCE TRIM: damage dealt, on top of the stats, found with tools/duel_balance.py (CPU against CPU: docs/BALANCE.md)
 -- so nobody wins far more or less than half. Change a number, run the tool again. 1 = untouched
-DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 1.12, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, SUMI = 1, TINK = 0.97, AUREL = 1.1, PIP = 1.09, GRIMHOLD = 0.92, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
+DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.09, BRAKKA = 1.15, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.18, RIME = 1.15, SUMI = 1.03, TINK = 0.96, AUREL = 1.1, PIP = 1.09, GRIMHOLD = 0.92, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -1253,7 +1253,7 @@ DuelConfig.Reserve = {
 			Lore = "Her charms ring before trouble arrives, and this year they have not stopped. She came to find what is coming. ODO is her oldest friend; TESSHIN's sword makes her bells go silent, which frightens her more." },
 		Ult = { "Bell", rgb(120, 230, 160), rgb(255, 230, 140) },
 		Stats = { 2, 3, 3, 4, "Medium" }, Trim = 1.02,
-		Sheets = { 116575304696422, 119046454614669 }, -- her uploaded fighter_10_1.png and _2 (the pictures: assets/duels/source/v2/10_lin/)
+		Sheets = { 116575304696422, 119046454614669 }, -- her uploaded fighter_10_1.png and _2 (the sheets: assets/duels/reserve/lin/, the strips: assets/duels/source/v2/10_lin/)
 		Skin = { Name = "LIN: PLUM BLOSSOM", Sheets = { 112105636078334 }, UltSheet = 81129244207229, Recolor = { 170, 0.9, 1.05 }, Desc = "Charms tied for the spring festival." },
 		Grab = { Hold = { 1.8, 0 }, Lift = { -1.8, 1.4 }, Release = 0.32, Knock = 14, Up = 18, Back = true, Look = "Palm" },
 		Fx = { Trail = "Charm", Mote = { rgb(246, 132, 178), 2, 5 } },

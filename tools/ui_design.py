@@ -20,7 +20,7 @@ C = dict(
     red="C62F3C", red2="8C1D2E", red3="E85A52", gold="F6C448", gold2="B47A24", cream="F6EBD2", paper="EBDCBA", tan="CDB48A", brown="6B4A34",
     fire="FFA83E", cyan="5CE8F6", green="6FCB5C", blue="4C8CF0", grey="8B8594", white="FFFFFF", dim="B9AC94", shade="000000")
 ACC = dict(KODI="B87A42", VOLT="50C8F0", GANTO="E0A83C", ODO="62A83E", BRAKKA="E0662E", SEIRYU="B6B0D8", MARLO="3E7CD8", NYX="8E5CE0", RIME="8ED4F6",
-           LIN="46B07A", TINK="C8803C", AUREL="F0CC58", PIP="C8A24A", GRIMHOLD="98A2B2", TESSHIN="D03440", KAGE="5470D8", VESPER="B050D0")
+           SUMI="CE2C3E", TINK="C8803C", AUREL="F0CC58", PIP="C8A24A", GRIMHOLD="98A2B2", TESSHIN="D03440", KAGE="5470D8", VESPER="B050D0")
 ROSTER = list(ACC)
 RANKS = ["PAPER", "WOOD", "BRONZE", "SILVER", "GOLD", "JADE", "LANTERN", "LANTERN MASTER", "LAST LANTERN"]
 RANKC = ["E2D8BE", "AA7040", "CE844C", "CED6E6", "F6C448", "54D28C", "FF7846", "FF5678", "FFEC96"]
@@ -539,9 +539,9 @@ def _(s):
 def _(s):
     s.stage("NeonRooftops")
     s.g("Fighters")
-    for who, cell, x, f in (("GRIMHOLD", 0, 130, ""), ("LIN", 27, 320, ""), ("VOLT", 38, 440, ":f"), ("VESPER", 0, 610, ":f")):
+    for who, cell, x, f in (("GRIMHOLD", 0, 130, ""), ("SUMI", 27, 320, ""), ("VOLT", 38, 440, ":f"), ("VESPER", 0, 610, ":f")):
         s.i(f"hero:{who}:{cell}{f}", x - 16, 232, 256)
-    for k, (who, hp, mt, right, row, tag) in enumerate((("GRIMHOLD", .7, .5, 0, 0, "YOU"), ("LIN", .35, 1, 0, 1, "TEAM"), ("VOLT", .9, .2, 1, 0, "FOE"), ("VESPER", .55, .7, 1, 1, "CPU"))):
+    for k, (who, hp, mt, right, row, tag) in enumerate((("GRIMHOLD", .7, .5, 0, 0, "YOU"), ("SUMI", .35, 1, 0, 1, "TEAM"), ("VOLT", .9, .2, 1, 0, "FOE"), ("VESPER", .55, .7, 1, 1, "CPU"))):
         s.g(who)
         y = 12 + row * 56
         W, w = 44, 300 - row * 40

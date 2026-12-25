@@ -29,7 +29,7 @@ FLOOR, SPR = 604, 1.3  # the ground line of the painted stages; how big a fighte
 W, H, TALL = 1920, 1080, False
 NEAR, AFF = Image.NEAREST, Image.AFFINE
 
-NAMES = ["KODI", "VOLT", "GANTO", "ODO", "BRAKKA", "SEIRYU", "MARLO", "NYX", "RIME", "LIN", "TINK", "AUREL", "PIP", "GRIMHOLD", "TESSHIN", "KAGE", "VESPER"]
+NAMES = ["KODI", "VOLT", "GANTO", "ODO", "BRAKKA", "SEIRYU", "MARLO", "NYX", "RIME", "SUMI", "TINK", "AUREL", "PIP", "GRIMHOLD", "TESSHIN", "KAGE", "VESPER"]
 STAGES = [("LanternShrine", "MOONLIT SHRINE"), ("NeonRooftops", "NEON DOWNPOUR"), ("OldWood", "VERDANT RUINS"), ("GreatForge", "HEARTFIRE FOUNDRY"),
           ("SunwingKeep", "SUNWING SANCTUM"), ("BloodmoonThrone", "BLOODMOON THRONE"), ("SunkenTemple", "SUNKEN TEMPLE"), ("ShatteredRealm", "SHATTERED REALM")]
 # fighter: (title, colour, dark, stage)
