@@ -104,6 +104,7 @@ end
 -- here and checked on their own in the NEW SPRITE FORMAT block
 local REAL_V2 = table.clone(DuelConfig.Art.V2)
 check(#DuelConfig.Art.V2[10].Sheets == 4, "SUMI: an id slot for each of her four sheets")
+check(DuelConfig.PortraitSheet(10) == nil or not (DuelConfig.Art.Portraits.Id == 126868111938464), "SUMI: the old face sheet (LIN's face) is never shown as hers")
 if DuelConfig.Art.V2[10].Sheets[1] == 0 then -- (made-up ids only until the real ones are set: her art is checked all the same)
 	REAL_V2[10] = { Sheets = { 980010, 980110, 980210, 980310 } }
 end

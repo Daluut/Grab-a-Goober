@@ -3152,7 +3152,7 @@ DuelConfig.Art = {
 	-- SkinId: the same faces in each fighter's skin colours (tools/duel_portraits.py --skins ->
 	-- assets/duels/portraits_skins.png, the same layout). 0 = not uploaded: a fighter wearing a skin then shows
 	-- their drawn bust in the skin's colours instead (never the default face over a skin).
-	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 130298653323365 },
+	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 130298653323365, Stale = { [10] = true } }, -- (SUMI is newer than this upload)
 	-- LYING BEATEN (SpriteSet "downed"): every fighter falls with their knockdown strip and stays on the last two
 	-- frames of their defeat strip. Knockdown = true: their knockdown strip already ends lying flat, use all of it.
 	-- HeadBehind = { second last, last }: that defeat frame is drawn with the head on the left already
@@ -49516,6 +49516,7 @@ end
 -- here and checked on their own in the NEW SPRITE FORMAT block
 local REAL_V2 = table.clone(DuelConfig.Art.V2)
 check(#DuelConfig.Art.V2[10].Sheets == 4, "SUMI: an id slot for each of her four sheets")
+check(DuelConfig.PortraitSheet(10) == nil or not (DuelConfig.Art.Portraits.Id == 126868111938464), "SUMI: the old face sheet (LIN's face) is never shown as hers")
 if DuelConfig.Art.V2[10].Sheets[1] == 0 then -- (made-up ids only until the real ones are set: her art is checked all the same)
 	REAL_V2[10] = { Sheets = { 980010, 980110, 980210, 980310 } }
 end

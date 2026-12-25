@@ -30,6 +30,12 @@ CELL = 64  # the drawings at their own size; the HUD scales it up with crisp pix
 PER_ROW = 2
 STATES = [(0, 0), (5, 0), (5, 1), (5, 2)]  # (sheet row, column) per state: idle, then the three hurt frames
 
+# fighters whose only art is their own strips (assets/fighters/<name>/): the (strip, frame, head box x, y, size) of each
+# state. Only the body itself is cut out: whatever floats beside it (SUMI's doll) stays off
+STRIPS = {
+	"10_sumi": [("idle", 1, 42, 11, 45), ("hurt_low", 3, 50, 27, 46), ("hurt_low", 1, 52, 23, 46), ("hurt_low", 2, 52, 33, 46)],
+}
+
 BLOOD = (176, 22, 34)
 BLOOD_DARK = (110, 12, 24)
 SWEAT = (150, 214, 255)
@@ -39,9 +45,9 @@ DIRT = (82, 62, 52)
 INK = (20, 13, 28)
 
 
-def crop(img):
+def crop(img, head=None):
 	"""head and shoulders: CELL x CELL from the top of the head, centred on it"""
-	x, y, size = head_box(img)
+	x, y, size = head or head_box(img)
 	cx = x + size / 2
 	left = int(round(cx - CELL / 2))
 	top = max(0, y - 2)
@@ -51,6 +57,19 @@ def crop(img):
 	sx1, sy1 = min(w, left + CELL), min(h, top + CELL)
 	out[sy0 - top:sy1 - top, sx0 - left:sx1 - left] = img[sy0:sy1, sx0:sx1]
 	return out, (x - left, y - top, size)
+
+
+def strip_frames(folder):
+	name = folder[3:]
+	out = []
+	for anim, k, x, y, size in STRIPS[folder]:
+		im = Image.open(os.path.join(OUT, "..", "fighters", name, f"{name}_{anim}.png")).convert("RGBA")
+		a = np.array(im.crop(((k - 1) * 128, 0, k * 128, 128)))
+		lab, _ = ndimage.label(a[..., 3] > 0, np.ones((3, 3)))
+		at = lab[y + size // 2, x + size // 2]
+		a[lab != at] = 0
+		out.append(crop(a, (x, y, size)))
+	return out
 
 
 class Painter:
@@ -151,10 +170,10 @@ def damage(img, head, state, seed):
 
 
 def build(path, n, rc=None):
-	rows = cells(path)
-	out = []
-	head0 = None
-	for state, (r, c) in enumerate(STATES, start=1):
+	folder = os.path.splitext(os.path.basename(path))[0]
+	out = strip_frames(folder) if folder in STRIPS else []
+	rows = cells(path) if not out else None
+	for state, (r, c) in enumerate(STATES if rows else (), start=1):
 		cell = rows[r][c] if c < len(rows[r]) and bbox(rows[r][c]) else rows[0][0]
 		img = scale_rgba(cell, 1, sharpen=70)
 		if rc:  # a SKIN: the same recolour as its fight sheets, before the damage is painted (blood stays red)
@@ -185,7 +204,7 @@ def main(skins=False):
 	sheet = Image.new("RGBA", (PER_ROW * 4 * CELL, rows * CELL), (0, 0, 0, 0))
 	prev = Image.new("RGBA", (4 * CELL, count * CELL), (24, 22, 44, 255))
 	for i, f in enumerate(files):
-		if skins and (i + 1) not in recolors:
+		if skins and ((i + 1) not in recolors or f[:-5] in STRIPS):
 			continue
 		cellsN = build(os.path.join(SRC, f), i + 1, recolors.get(i + 1) if skins else None)
 		for s, img in enumerate(cellsN):

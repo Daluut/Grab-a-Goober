@@ -20,7 +20,7 @@ DuelConfig.Art = {
 	-- SkinId: the same faces in each fighter's skin colours (tools/duel_portraits.py --skins ->
 	-- assets/duels/portraits_skins.png, the same layout). 0 = not uploaded: a fighter wearing a skin then shows
 	-- their drawn bust in the skin's colours instead (never the default face over a skin).
-	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 130298653323365 },
+	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 130298653323365, Stale = { [10] = true } }, -- (SUMI is newer than this upload)
 	-- LYING BEATEN (SpriteSet "downed"): every fighter falls with their knockdown strip and stays on the last two
 	-- frames of their defeat strip. Knockdown = true: their knockdown strip already ends lying flat, use all of it.
 	-- HeadBehind = { second last, last }: that defeat frame is drawn with the head on the left already
